@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: crowdsense-backend
+    env: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: CROWDSENSE_ENTERPRISE_KEY_2026
+        sync: false
+      - key: WORLD_TIDES_API_KEY
+        sync: false
+      - key: OPENWEATHER_API_KEY
+        sync: false
+      - key: AIRVISUAL_API_KEY
+        sync: false
+      - key: PREDICT_HQ_API_KEY
+        sync: false
+      - key: TOMTOM_API_KEY
+        sync: false
+      - key: X_BEARER_TOKEN
+        sync: false
+      - key: PYTHON_VERSION
+        value: 3.10.0
