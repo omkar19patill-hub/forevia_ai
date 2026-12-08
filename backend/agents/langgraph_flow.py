@@ -390,7 +390,7 @@ def run_prediction_node(state: AgentState):
     return state
 
 def build_explanation_node(state: AgentState):
-    """Generates comprehensive, location-specific explanations using all 16 ML features."""
+    """Generates comprehensive, location-specific explanations using all 10 ML features."""
     state["reasoning_trace"].append("💬 LLM Synthesizer: Generating comprehensive location-aware explanation...")
     from tools.demo_judge_spots import (
         get_spot_narrative,
@@ -423,7 +423,7 @@ def build_explanation_node(state: AgentState):
     )
     is_coastal = meta.get("tide_sensitive", False) if meta else False
     
-    # Build comprehensive signal context with ALL 16 ML parameters
+    # Build comprehensive signal context with ALL 10 ML parameters
     weather = state.get("weather") or {}
     traffic = state.get("traffic") or {}
     aqi = state.get("aqi") or {}
@@ -519,12 +519,6 @@ def build_explanation_node(state: AgentState):
     else:
         relevant_signals.append("No major events within 5km of this location")
     
-    # Define line_density lookup table early
-    type_line_density = {
-        "railway": 85, "metro": 70, "transit_hub": 90, "bus_stop": 60,
-        "auto_zone": 45, "mall": 55, "office_zone": 65, "market": 75,
-        "beach": 40, "religious": 50, "tourism": 35, "airport": 80, "stadium": 70
-    }
     
     # Get day type and hour early for all logic
     try:
@@ -576,17 +570,17 @@ def build_explanation_node(state: AgentState):
     
     # Location Type Context
     loc_type_descriptions = {
-        "railway": f"Railway station (Line Density: {type_line_density.get('railway', 85)}/100) - High commuter traffic",
-        "metro": f"Metro station (Line Density: {type_line_density.get('metro', 70)}/100) - Urban transit hub",
-        "transit_hub": f"Major transit interchange (Line Density: {type_line_density.get('transit_hub', 90)}/100) - Peak congestion zone",
-        "bus_stop": f"Bus terminal (Line Density: {type_line_density.get('bus_stop', 60)}/100) - Local connectivity",
-        "mall": f"Shopping mall (Line Density: {type_line_density.get('mall', 55)}/100) - Weekend/leisure focused",
-        "market": f"Traditional market (Line Density: {type_line_density.get('market', 75)}/100) - High footfall area",
-        "beach": f"Beach/recreational (Line Density: {type_line_density.get('beach', 40)}/100) - Weather dependent",
-        "religious": f"Religious site (Line Density: {type_line_density.get('religious', 50)}/100) - Prayer time peaks",
-        "office_zone": f"Business district (Line Density: {type_line_density.get('office_zone', 65)}/100) - Weekday only",
-        "airport": f"Airport (Line Density: {type_line_density.get('airport', 80)}/100) - Flight schedule driven",
-        "stadium": f"Sports venue (Line Density: {type_line_density.get('stadium', 70)}/100) - Event driven crowds"
+        "railway": "Railway station - High commuter traffic",
+        "metro": "Metro station - Urban transit hub",
+        "transit_hub": "Major transit interchange - Peak congestion zone",
+        "bus_stop": "Bus terminal - Local connectivity",
+        "mall": "Shopping mall - Weekend/leisure focused",
+        "market": "Traditional market - High footfall area",
+        "beach": "Beach/recreational - Weather dependent",
+        "religious": "Religious site - Prayer time peaks",
+        "office_zone": "Business district - Weekday only",
+        "airport": "Airport - Flight schedule driven",
+        "stadium": "Sports venue - Event driven crowds"
     }
     loc_desc = loc_type_descriptions.get(loc_type, f"Location (Type: {loc_type})")
     relevant_signals.insert(1, f"📍 {loc_desc}")
@@ -645,7 +639,7 @@ def build_explanation_node(state: AgentState):
     elif is_summer:
         season_note = "Summer season - outdoor spots peak in evenings"
     
-    # Get all 16 ML feature values from the prediction context
+    # Get all 10 ML feature values from the prediction context
     day_name = datetime.now().strftime("%A")
     
     # Get ACTUAL ML feature values that were fed into the model
@@ -653,12 +647,11 @@ def build_explanation_node(state: AgentState):
     feature_names = [
         "day_of_week", "hour", "is_weekend", "is_workday", "zone", 
         "category", "area_type", "weather_condition", "is_monsoon_season", 
-        "is_public_holiday", "temp", "humidity", "windspeed", "precipprob", 
-        "holiday_type", "line_density"
+        "is_public_holiday"
     ]
     
     # Build feature descriptions with actual values
-    if ml_features and len(ml_features) == 16:
+    if ml_features and len(ml_features) == 10:
         feature_details = []
         for i, (name, value) in enumerate(zip(feature_names, ml_features)):
             feature_details.append(f"{i+1}. {name}: {value}")
@@ -675,12 +668,6 @@ def build_explanation_node(state: AgentState):
         weather_cond_val = ml_features[7]
         is_monsoon_val = ml_features[8]
         is_holiday_val = ml_features[9]
-        temp_val = ml_features[10]
-        humidity_val = ml_features[11]
-        windspeed_val = ml_features[12]
-        precip_val = ml_features[13]
-        holiday_type_val = ml_features[14]
-        line_density_val = ml_features[15]
     else:
         # Fallback if ML features not available
         ml_features_text = "ML model features not available - using heuristic calculation"
@@ -694,26 +681,13 @@ def build_explanation_node(state: AgentState):
         weather_cond_val = 0
         is_monsoon_val = 1 if is_monsoon_season else 0
         is_holiday_val = is_weekend
-        temp_val = temp
-        humidity_val = humidity
-        windspeed_val = 10
-        precip_val = rain
-        holiday_type_val = 2 if is_weekend else 0
-        # Define line_density for fallback
-        type_line_density = {
-            "railway": 85, "metro": 70, "transit_hub": 90, "bus_stop": 60,
-            "auto_zone": 45, "mall": 55, "office_zone": 65, "market": 75,
-            "beach": 40, "religious": 50, "tourism": 35, "airport": 80, "stadium": 70
-        }
-        line_density = type_line_density.get(loc_type, 50)
-        line_density_val = line_density
-    
-    # Location-type specific ML feature values (encoded versions for context)
-    type_line_density = {
-        "railway": 85, "metro": 70, "transit_hub": 90, "bus_stop": 60,
-        "auto_zone": 45, "mall": 55, "office_zone": 65, "market": 75,
-        "beach": 40, "religious": 50, "tourism": 35, "airport": 80, "stadium": 70
-    }
+
+    # Live context for the LLM prompt (not model inputs any more)
+    temp_val = temp
+    humidity_val = humidity
+    windspeed_val = 10
+    precip_val = rain
+
     
     # Enhanced AI prompt with ACTUAL ML feature values from model input - FOCUS ON PRACTICAL CROWD FACTORS
     prompt = ChatPromptTemplate.from_template(
@@ -724,7 +698,7 @@ def build_explanation_node(state: AgentState):
         "PREDICTION: {pred} crowd level\n"
         "TIME: {h}:00 on {day_name} ({day_type})\n"
         "SEASON: {season_note}\n\n"
-        "ACTUAL ML MODEL INPUT VALUES (16 features fed to Random Forest):\n"
+        "ACTUAL ML MODEL INPUT VALUES (10 features fed to Random Forest):\n"
         "{ml_features_text}\n\n"
         "DETAILED FEATURE BREAKDOWN:\n"
         "1. Day of week: {day_of_week_val} (encoded) - {day_name}\n"
@@ -736,13 +710,12 @@ def build_explanation_node(state: AgentState):
         "7. Area type: {area_type_val} - Transit/Commercial/Recreational\n"
         "8. Weather condition: {weather_cond_val} - {weather_impact}\n"
         "9. Is monsoon season: {is_monsoon_val} - {monsoon_impact}\n"
-        "10. Is public holiday: {is_holiday_val}\n"
-        "11. Temperature: {temp_val}°C (minor factor)\n"
-        "12. Humidity: {humidity_val}% (minor factor)\n"
-        "13. Wind speed: {windspeed_val} km/h (minimal impact)\n"
-        "14. Precipitation: {precip_val}mm (only if heavy rain)\n"
-        "15. Holiday type: {holiday_type_val}\n"
-        "16. Line density: {line_density_val}/100 - {density_impact}\n\n"
+        "10. Is public holiday: {is_holiday_val}\n\n"
+        "LIVE WEATHER (context only, not model inputs):\n"
+        "- Temperature: {temp_val}°C (minor factor)\n"
+        "- Humidity: {humidity_val}% (minor factor)\n"
+        "- Wind speed: {windspeed_val} km/h (minimal impact)\n"
+        "- Rain: {precip_val}mm (only if heavy rain)\n\n"
         "LIVE SIGNALS FROM APIs:\n{signals}\n\n"
         "MUMBAI CROWD PATTERN KNOWLEDGE BASE:\n"
         "- Location Type: {crowd_pattern_type}\n"
@@ -773,11 +746,11 @@ def build_explanation_node(state: AgentState):
         "   - Malls: 11am-3pm and 5-9pm, especially weekends\n"
         "   - Offices: 9-11am and 5-7pm weekdays\n"
         "   - Beaches: 10am-6pm weekends\n\n"
-        "2. **Location Type & Line Density** (30% of crowd):\n"
-        "   - Railway stations: 85/100 baseline density\n"
-        "   - Metro: 70/100, Transit hubs: 90/100\n"
-        "   - Malls: 55/100, Markets: 75/100\n"
-        "   - Beaches: 40/100 (weather dependent)\n\n"
+        "2. **Location Type** (30% of crowd):\n"
+        "   - Railway stations and transit hubs: busiest baseline\n"
+        "   - Markets and metro: high baseline\n"
+        "   - Malls: moderate baseline\n"
+        "   - Beaches: lower baseline (weather dependent)\n\n"
         "3. **Weekend vs Weekday** (20% of crowd):\n"
         "   - Transit locations EMPTY on weekends\n"
         "   - Malls/Markets/Beaches BUSY on weekends\n"
@@ -790,10 +763,10 @@ def build_explanation_node(state: AgentState):
         "   - Reduces outdoor spots (beaches, markets)\n\n"
         "REQUIREMENTS FOR 4-5 REASONS:\n"
         "1. Reason 1 MUST cite Rush Hour patterns (feature #2 - hour value)\n"
-        "2. Reason 2 MUST cite Location Type & Line Density (features #6, #16)\n"
+        "2. Reason 2 MUST cite Location Type & Area Type (features #6, #7)\n"
         "3. Reason 3 MUST cite Weekend/Weekday factor (features #3, #4)\n"
         "4. Reason 4 should cite Nearby Events if within 5km (feature #9 context)\n"
-        "5. Reason 5 should cite ONLY if heavy rain (feature #14 > 2mm) or other significant factor\n"
+        "5. Reason 5 should cite ONLY if heavy rain (live weather rain > 2mm) or other significant factor\n"
         "6. DO NOT cite AQI, wind speed, or humidity as primary crowd factors\n"
         "7. DO NOT cite events more than 5km away\n"
         "8. Each reason must reference specific ML feature numbers\n"
@@ -810,7 +783,6 @@ def build_explanation_node(state: AgentState):
     weather_impact = "Outdoor crowds may shift" if rain > 0 else "Normal outdoor activity"
     monsoon_impact = "Covered areas preferred" if is_monsoon_season else "Standard preferences"
     area_type = "Transit" if loc_type in ("railway", "metro", "bus_stop") else "Commercial" if loc_type in ("mall", "office_zone") else "Recreational" if loc_type in ("beach", "tourism") else "Mixed"
-    density_impact = "High baseline crowd" if line_density_val > 70 else "Moderate baseline" if line_density_val > 50 else "Lower baseline"
 
     try:
         resp = chain.invoke({
@@ -838,15 +810,12 @@ def build_explanation_node(state: AgentState):
             "humidity_val": humidity_val,
             "windspeed_val": windspeed_val,
             "precip_val": precip_val,
-            "holiday_type_val": holiday_type_val,
-            "line_density_val": line_density_val,
             "weekend_impact": weekend_impact,
             "workday_impact": workday_impact,
             "area_type": area_type,
             "condition": condition,
             "weather_impact": weather_impact,
             "monsoon_impact": monsoon_impact,
-            "density_impact": density_impact,
             "signals": "\n".join([f"- {s}" for s in relevant_signals]) if relevant_signals else "- Standard patterns detected",
             "tide_context": tide_context,
             "crowd_pattern_type": crowd_pattern.get("type", "unknown"),
@@ -861,15 +830,15 @@ def build_explanation_node(state: AgentState):
         print(f"Synthesize prediction warning: {e}")
         state["reasons"] = [
             f"🔴 Rush Hour Pattern: Peak suburban commuter volume active during scheduled hour window (Feature #2).",
-            f"🟡 Station Hierarchy: Primary {loc_type} node with elevated baseline line density (Feature #6 & #16).",
+            f"🟡 Station Hierarchy: Primary {loc_type} node with a busy baseline for this area type (Features #6 & #7).",
             f"🟢 Temporal Rhythm: Standard {day_name} commuter transit demand trajectory (Feature #3 & #4).",
-            f"🔵 Environmental Factor: Ambient transit conditions with {condition} weather profile (Feature #8 & #11).",
+            f"🔵 Environmental Factor: Ambient transit conditions with {condition} weather profile (Feature #8).",
             f"🟣 Network Interconnection: High transfer load from intersecting lines and feeder transport corridors."
         ]
     return state
 
 def generate_suggestions_node(state: AgentState):
-    """Generates comprehensive, location-specific alternatives based on all 16 ML features."""
+    """Generates comprehensive, location-specific alternatives based on all 10 ML features."""
     from tools.demo_judge_spots import (
         get_demo_fallback_suggestions,
         get_spot_narrative,
@@ -962,11 +931,10 @@ def generate_suggestions_node(state: AgentState):
     # Get ML feature values for context-aware suggestions
     ml_features = state.get("ml_features", [])
     ml_context = ""
-    if ml_features and len(ml_features) == 16:
+    if ml_features and len(ml_features) == 10:
         ml_context = (
             f"ML Model Input: day={ml_features[0]}, hour={ml_features[1]}, "
-            f"weekend={ml_features[2]}, temp={ml_features[10]}°C, "
-            f"rain={ml_features[13]}mm, line_density={ml_features[15]}"
+            f"weekend={ml_features[2]}"
         )
     
     spot_line = get_spot_narrative(loc) or f"Focus recommendations on {loc} as a {loc_type}, not generic Mumbai advice."

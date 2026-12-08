@@ -127,8 +127,7 @@ def predict_crowd(state: dict, location_metadata: dict = None):
     features = [
         'day_of_week', 'hour', 'is_weekend', 'is_workday', 'zone', 
         'category', 'area_type', 'weather_condition', 'is_monsoon_season', 
-        'is_public_holiday', 'temp', 'humidity', 'windspeed', 'precipprob', 
-        'holiday_type', 'line_density'
+        'is_public_holiday'
     ]
 
     # Extract from state
@@ -148,12 +147,6 @@ def predict_crowd(state: dict, location_metadata: dict = None):
     zone, category, area_type = location_profile(
         loc, loc_type, meta.get("lat", 19.0760), meta.get("lon", 72.8777)
     )
-    line_density = {
-        "railway": 85, "metro": 70, "transit_hub": 90, "bus_stop": 60,
-        "auto_zone": 45, "mall": 55, "office_zone": 65, "market": 75,
-        "beach": 40, "religious": 50, "tourism": 35, "airport": 80,
-        "stadium": 70, "hospital": 60
-    }.get(loc_type, 50)
 
     # Determine current month for monsoon season (June-September)
     from datetime import datetime
@@ -164,9 +157,6 @@ def predict_crowd(state: dict, location_metadata: dict = None):
     day_names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
     current_day = datetime.now().weekday()
     day_of_week = day_names[current_day]
-    
-    # ponytail: no holiday calendar yet; a weekend is not a public holiday
-    holiday_type = "None"
     
     # Raw data for prediction
     raw_data = {
@@ -179,23 +169,8 @@ def predict_crowd(state: dict, location_metadata: dict = None):
         'area_type': area_type,
         'weather_condition': MONTH_WEATHER[current_month],
         'is_monsoon_season': is_monsoon,
-        'is_public_holiday': 1 if holiday_type != "None" else 0,
-        'temp': 28.0,
-        'humidity': 60.0,
-        'windspeed': 10.0,
-        'precipprob': 0.0,
-        'holiday_type': holiday_type,
-        'line_density': line_density
+        'is_public_holiday': 0,  # ponytail: no holiday calendar yet; a weekend is not a public holiday
     }
-
-    # Update with actual signals if available in state - WEATHER
-    if state.get("weather"):
-        w = state["weather"]
-        if isinstance(w, dict):
-            raw_data['temp'] = w.get('temp', 28.0)
-            raw_data['humidity'] = w.get('humidity', 60.0)
-            raw_data['windspeed'] = w.get('wind', 10.0) or w.get('windspeed', 10.0)
-            raw_data['precipprob'] = w.get('rain', 0.0)
 
     # Convert to DataFrame
     df = pd.DataFrame([raw_data])

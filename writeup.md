@@ -81,7 +81,7 @@ CrowdSense Mumbai combines four core technologies:
 │  Synthetic historical CSV (2,500+ rows) + 6 live API signals   │
 ├────────────────────────────────────────────────────────────────┤
 │  L2 — FEATURE ENGINEERING                                      │
-│  16-feature vector: hour, day_type, zone, weather, traffic, etc. │
+│  10-feature vector: hour, day_type, zone, weather, season, etc.  │
 ├────────────────────────────────────────────────────────────────┤
 │  L3 — ML PREDICTION ENGINE                                     │
 │  Random Forest Regressor → crowd score 0–100                     │
@@ -313,7 +313,7 @@ Each location has:
 3. **Robust to missing values** - Critical when live APIs fail
 4. **Effective on smaller datasets** - Works well on thousands of rows
 
-### 16 Input Features
+### 10 Input Features
 
 | Feature | Type | Description |
 |---------|------|-------------|
@@ -327,12 +327,6 @@ Each location has:
 | `weather_condition` | encoded | Clear / Rainy / Stormy |
 | `is_monsoon_season` | binary | June-September flag |
 | `is_public_holiday` | binary | Holiday flag |
-| `temp` | float | Temperature (Celsius) |
-| `humidity` | float | Humidity percentage |
-| `windspeed` | float | Wind speed (km/h) |
-| `precipprob` | float | Rain probability |
-| `holiday_type` | encoded | Gazetted/Regional/Optional |
-| `line_density` | float | Train route traffic load |
 
 ### Output
 - **Crowd Score**: 0-100 continuous value
@@ -340,10 +334,9 @@ Each location has:
 
 ### Training Data Sources
 
-1. **mumbai_master_dataset_v3.csv** - Core dataset with crowd scores
-2. **rainfall.csv** - Historical weather (temp, humidity, precipitation)
-3. **year.csv** - Indian public holiday calendar
-4. **Mumbai Local Train Dataset.csv** - Transit route data for line_density
+1. **mumbai_master_dataset_v3.csv** - Core dataset with crowd scores (only source used)
+
+Weather (2016–2020), holiday (2018–2021) and train-line files were dropped: their dates/names never match the 2025 crowd data, so the columns they produced were empty or constant.
 
 ---
 
@@ -747,7 +740,7 @@ npm run dev
 > Google shows *current* crowding at popular places only. CrowdSense *predicts future* crowd across ALL Mumbai transport modes — including bus stops, auto stands, religious sites, and markets Google doesn't cover — with an AI explanation of *why* and two specific *alternative* recommendations.
 
 **How accurate is the ML model?**
-> The Random Forest Regressor is trained on 16 features across spatial, temporal, environmental, and transit dimensions. Feature importance is transparently available via `/model-info` — so every prediction is fully explainable.
+> The Random Forest Regressor is trained on 10 features across spatial, temporal, and seasonal dimensions. Feature importance is transparently available via `/model-info` — so every prediction is fully explainable.
 
 **What if your APIs go down?**
 > Every API call has a 3-second timeout and a fallback in-memory cache. The system **never crashes and never exposes errors to users**. The UI shows a `Live/Cached` badge so users know data freshness.

@@ -22,64 +22,21 @@ print("--- Loading Datasets ---")
 # 1. Core Dataset
 df_master = load_csv(os.path.join(BASE_DIR, "mumbai_master_dataset_v3.csv"))
 
-# 2. Weather
-df_weather = load_csv(os.path.join(BASE_DIR, "archive (6)", "rainfall.csv"))
-
-# 3. Holidays
-holiday_files = [os.path.join(BASE_DIR, "archive (9)", f"{y}.csv") for y in [2018, 2019, 2020, 2021]]
-df_holidays_list = []
-for f in holiday_files:
-    if os.path.exists(f):
-        df_holidays_list.append(load_csv(f))
-df_holidays = pd.concat(df_holidays_list) if df_holidays_list else pd.DataFrame(columns=['date', 'holiday_type'])
-
-# 4. Transit (Stations)
-df_trains = load_csv(os.path.join(BASE_DIR, "archive (3)", "Mumbai Local Train Dataset.csv"))
-station_counts = df_trains.groupby('Line').size().to_dict()
-
-print("--- Merging Data ---")
-df_master['date_only'] = pd.to_datetime(df_master['date']).dt.date
-# Weather is DD-MM-YYYY
-df_weather['datetime'] = pd.to_datetime(df_weather['datetime'], dayfirst=True, errors='coerce').dt.date
-# Holiday is YYYY-MM-DD
-df_holidays['date'] = pd.to_datetime(df_holidays['date'], errors='coerce').dt.date
-
-# Aggregate Weather
-weather_agg = df_weather.groupby('datetime').agg({
-    'temp': 'mean',
-    'humidity': 'mean',
-    'windspeed': 'mean',
-    'precipprob': 'mean'
-}).reset_index()
-
-# Merge Weather
-df_merged = pd.merge(df_master, weather_agg, left_on='date_only', right_on='datetime', how='left')
-
-# Merge Holidays
-df_merged = pd.merge(df_merged, df_holidays[['date', 'holiday_type']], left_on='date_only', right_on='date', how='left')
-
-# Fill missing
-df_merged['holiday_type'] = df_merged['holiday_type'].fillna('None')
-df_merged['temp'] = df_merged['temp'].fillna(df_merged['temp'].mean())
-df_merged['humidity'] = df_merged['humidity'].fillna(df_merged['humidity'].mean())
-df_merged['windspeed'] = df_merged['windspeed'].fillna(df_merged['windspeed'].mean())
-df_merged['precipprob'] = df_merged['precipprob'].fillna(0)
-
-# Add transit proxy
-df_merged['line_density'] = df_merged['zone'].map(lambda x: station_counts.get(x, 5))
-
 print("--- Preprocessing ---")
 # Feature Selection
+# Removed temp, humidity, windspeed, precipprob, holiday_type, line_density:
+# the weather (2016-2020) and holiday (2018-2021) files never overlap the 2025 crowd
+# data, and zone names never match train line names, so those columns were all
+# empty or one constant value and taught the model nothing.
 features = [
-    'day_of_week', 'hour', 'is_weekend', 'is_workday', 'zone', 
-    'category', 'area_type', 'weather_condition', 'is_monsoon_season', 
-    'is_public_holiday', 'temp', 'humidity', 'windspeed', 'precipprob', 
-    'holiday_type', 'line_density'
+    'day_of_week', 'hour', 'is_weekend', 'is_workday', 'zone',
+    'category', 'area_type', 'weather_condition', 'is_monsoon_season',
+    'is_public_holiday'
 ]
 target = 'crowd_score_0_to_100'
 
-X = df_merged[features].copy()
-y = df_merged[target]
+X = df_master[features].copy()
+y = df_master[target]
 
 print("--- Saving Encoders ---")
 encoders = {}

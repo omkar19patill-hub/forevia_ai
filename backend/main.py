@@ -34,7 +34,7 @@ async def lifespan(app: FastAPI):
         from api.routes import crowd_model
         if crowd_model:
             import numpy as np
-            dummy_features = np.zeros((1, 16))
+            dummy_features = np.zeros((1, 10))
             crowd_model.predict(dummy_features)
             print("ML model pre-warmed.")
     except Exception as e:

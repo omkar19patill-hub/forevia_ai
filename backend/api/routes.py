@@ -41,7 +41,7 @@ async def health_check():
 @router.get("/debug-signals")
 async def debug_signals(location: str, hour: int | None = None):
     """
-    DEBUG endpoint: Returns all 16 raw parameter values used by the ML model.
+    DEBUG endpoint: Returns all 10 raw parameter values used by the ML model.
     For judges to examine data transparency - shows exactly what signals are fetched.
     """
     from datetime import datetime
@@ -77,7 +77,7 @@ async def debug_signals(location: str, hour: int | None = None):
     aqi = get_aqi()
     social = get_x_signals(location=location)
     
-    # Build the 16 feature values
+    # Build the 10 feature values
     zone_id = abs(hash(location)) % 50
     cat_map = {
         "railway": 0, "beach": 1, "market": 2, "office_zone": 3,
@@ -105,17 +105,7 @@ async def debug_signals(location: str, hour: int | None = None):
     
     # Simple holiday check (weekends + known holidays)
     is_holiday = is_weekend  # Simplified
-    holiday_type = 0 if not is_holiday else (2 if is_weekend else 1)
-    
-    # Line density (estimated based on location type)
-    line_density_map = {
-        "railway": 85, "metro": 70, "transit_hub": 90, "bus_stop": 60,
-        "auto_zone": 45, "mall": 55, "office_zone": 65, "market": 75,
-        "beach": 40, "religious": 50, "tourism": 35, "airport": 80,
-        "stadium": 70
-    }
-    line_density = line_density_map.get(loc_type, 50)
-    
+
     signals = {
         # Core temporal features
         "day_of_week": {"value": day_of_week, "label": "Day of Week (0=Mon)", "source": "system", "raw": now.strftime("%A")},
@@ -132,20 +122,14 @@ async def debug_signals(location: str, hour: int | None = None):
         "weather_condition": {"value": weather_encoded, "label": "Weather Condition", "source": "OpenWeather API", "raw": weather.get("condition", "N/A")},
         "is_monsoon_season": {"value": is_monsoon, "label": "Monsoon Season", "source": "derived", "raw": now.month in [6,7,8,9]},
         "is_public_holiday": {"value": is_holiday, "label": "Public Holiday", "source": "calendar", "raw": "Weekend" if is_weekend else "No"},
+    }
+
+    # Additional signals not in the 10 but relevant for judges
+    extra_signals = {
         "temp": {"value": weather.get("temp", 28.0), "label": "Temperature (°C)", "source": "OpenWeather API", "raw": f"{weather.get('temp', 28.0)}°C"},
         "humidity": {"value": weather.get("humidity", 72.0), "label": "Humidity (%)", "source": "OpenWeather API", "raw": f"{weather.get('humidity', 72.0)}%"},
         "windspeed": {"value": weather.get("windspeed", 12.0), "label": "Wind Speed (km/h)", "source": "OpenWeather API", "raw": f"{weather.get('windspeed', 12.0)} km/h"},
         "precipprob": {"value": weather.get("rain", 0.0), "label": "Precipitation Probability", "source": "OpenWeather API", "raw": f"{weather.get('rain', 0.0)}mm"},
-        
-        # Holiday type
-        "holiday_type": {"value": holiday_type, "label": "Holiday Type", "source": "calendar", "raw": ["None", "Public", "Weekend"][holiday_type]},
-        
-        # Derived feature
-        "line_density": {"value": line_density, "label": "Line Density", "source": "location_meta", "raw": f"{line_density}/100"},
-    }
-    
-    # Additional signals not in the 16 but relevant for judges
-    extra_signals = {
         "traffic_congestion": {"value": traffic.get("congestion_ratio", 1.0), "label": "Traffic Congestion Ratio", "source": "TomTom/Google Maps API", "raw": traffic},
         "traffic_level": {"value": traffic.get("traffic_level", 1), "label": "Traffic Level", "source": "TomTom/Google Maps API", "raw": traffic.get("traffic_level", 1)},
         "aqi": {"value": aqi.get("aqi", 85), "label": "Air Quality Index", "source": "AirVisual API", "raw": aqi},
@@ -161,14 +145,11 @@ async def debug_signals(location: str, hour: int | None = None):
         "hour": h,
         "timestamp": now.isoformat(),
         "ml_model_features": {
-            "count": 16,
+            "count": 10,
             "features": signals,
             "feature_array": [
                 day_of_week, h, is_weekend, is_workday, zone_id, category, area_type,
-                weather_encoded, is_monsoon, is_holiday,
-                weather.get("temp", 28.0), weather.get("humidity", 72.0),
-                weather.get("windspeed", 12.0), weather.get("rain", 0.0),
-                holiday_type, line_density
+                weather_encoded, is_monsoon, is_holiday
             ]
         },
         "additional_live_signals": extra_signals,
@@ -194,7 +175,7 @@ async def dummy_predict(location: str | None = None, hour: int | None = None):
 async def predict_detailed(location: str, hour: int | None = None):
     """
     DETAILED PREDICTION endpoint for judges:
-    Returns all 16 ML model parameters with live/simulated source labels
+    Returns all 10 ML model parameters with live/simulated source labels
     AND the model-based crowd prediction with confidence.
     """
     from datetime import datetime
@@ -239,7 +220,7 @@ async def predict_detailed(location: str, hour: int | None = None):
     social = get_x_signals(location=location)
     social_source = "live" if "Live" in social.get("status", "") else "simulated"
     
-    # Build the 16 feature values with sources
+    # Build the 10 feature values with sources
     zone_id = abs(hash(location)) % 50
     cat_map = {
         "railway": 0, "beach": 1, "market": 2, "office_zone": 3,
@@ -262,36 +243,21 @@ async def predict_detailed(location: str, hour: int | None = None):
     
     is_monsoon = 1 if now.month in [6, 7, 8, 9] else 0
     is_holiday = is_weekend
-    holiday_type = 0 if not is_holiday else (2 if is_weekend else 1)
-    
-    line_density_map = {
-        "railway": 85, "metro": 70, "transit_hub": 90, "bus_stop": 60,
-        "auto_zone": 45, "mall": 55, "office_zone": 65, "market": 75,
-        "beach": 40, "religious": 50, "tourism": 35, "airport": 80,
-        "stadium": 70
-    }
-    line_density = line_density_map.get(loc_type, 50)
-    
+
     # Build feature array for ML model
     feature_values = [
         day_of_week, h, is_weekend, is_workday, zone_id, category, area_type,
-        weather_encoded, is_monsoon, is_holiday,
-        weather.get("temp", 28.0), weather.get("humidity", 72.0),
-        weather.get("windspeed", 12.0), weather.get("rain", 0.0),
-        holiday_type, line_density
+        weather_encoded, is_monsoon, is_holiday
     ]
-    
+
     feature_names = [
         "day_of_week", "hour", "is_weekend", "is_workday", "zone", "category", "area_type",
-        "weather_condition", "is_monsoon_season", "is_public_holiday",
-        "temp", "humidity", "windspeed", "precipprob", "holiday_type", "line_density"
+        "weather_condition", "is_monsoon_season", "is_public_holiday"
     ]
-    
+
     feature_sources = [
         "system", "user_input", "derived", "derived", "location_hash", "location_meta", "location_meta",
-        weather_source, "derived", "calendar",
-        weather_source, weather_source, weather_source, weather_source,
-        "calendar", "location_meta"
+        weather_source, "derived", "calendar"
     ]
     
     # Create detailed features list
@@ -373,7 +339,7 @@ async def predict_detailed(location: str, hour: int | None = None):
         "day": now.strftime("%A"),
         "timestamp": now.isoformat(),
         "ml_model_features": {
-            "total_features": 16,
+            "total_features": 10,
             "features_array": feature_values,
             "features_detailed": features_detailed,
             "live_data_percentage": live_percentage
@@ -404,12 +370,6 @@ async def get_model_info():
         "weather_condition",
         "is_monsoon_season",
         "is_public_holiday",
-        "temp",
-        "humidity",
-        "windspeed",
-        "precipprob",
-        "holiday_type",
-        "line_density",
     ]
 
     if not crowd_model:
@@ -425,12 +385,6 @@ async def get_model_info():
             0.01,
             0.02,
             0.02,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
         ]
     else:
         importances = crowd_model.feature_importances_
@@ -618,10 +572,6 @@ async def compare_locations(hour: int):
                     "transit_hub": 9,
                 }
                 cat = cat_map.get(loc_type, 0)
-                temp = 28.0
-                humidity = 72.0
-                windspeed = 12.0
-                precipprob = 10.0
                 features = [
                     [
                         day_of_week,
@@ -632,12 +582,6 @@ async def compare_locations(hour: int):
                         cat,
                         0,
                         0,
-                        0,
-                        0,
-                        temp,
-                        humidity,
-                        windspeed,
-                        precipprob,
                         0,
                         0,
                     ]
@@ -900,12 +844,6 @@ def _build_all_zone_scores(
                         0,
                         0,
                         0,
-                        28.0,
-                        72.0,
-                        12.0,
-                        10.0,
-                        0,
-                        0,
                     ]
                 ]
                 proba = crowd_model.predict_proba(features)[0]
@@ -1020,12 +958,6 @@ async def get_safety_score(location: str):
                     0,
                     0,
                     0,
-                    28.0,
-                    72.0,
-                    12.0,
-                    10.0,
-                    0,
-                    0,
                 ]
             ]
             proba = crowd_model.predict_proba(features)[0]
@@ -1133,12 +1065,6 @@ async def get_cascade(origin: str = "Dadar Station", score: int | None = None, h
                         cat_map.get(meta.get("type", "railway"), 0),
                         0,
                         0,
-                        0,
-                        0,
-                        28.0,
-                        72.0,
-                        12.0,
-                        10.0,
                         0,
                         0,
                     ]
