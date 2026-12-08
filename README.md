@@ -1,12 +1,7 @@
 # forevia_ai
-AI-Powered Predictive Crowd &amp; Mobility Management System
-
----
-
-# CrowdSense Mumbai 🚀
 **Predict the crowd. Beat the rush.**
 
-CrowdSense Mumbai uses machine learning and AI agents to predict crowd levels across 20+ key locations in Mumbai (railway stations, beaches, temples, markets). It helps commuters plan their trips and city planners understand historical patterns.
+Forevia uses machine learning and AI agents to predict crowd levels across 20+ key locations in Mumbai (railway stations, beaches, temples, markets). It helps commuters plan their trips and city planners understand historical patterns.
 
 ---
 
@@ -81,8 +76,3 @@ The frontend provides a real-time dashboard for commuters.
 - **City Planner Heatmaps**: Weekly views of crowd trends for urban planning.
 
 ---
-
-## 👥 The Team
-- **Member A**: Backend (FastAPI + ML)
-- **Member B**: Agents (LangGraph + Tools)
-- **Member C**: Frontend (Next.js / Streamlit + Viz)
