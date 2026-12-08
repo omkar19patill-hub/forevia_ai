@@ -16,8 +16,6 @@ for p in [
     if p.exists():
         load_dotenv(dotenv_path=p, override=False)
 
-from fastapi.security import APIKeyHeader
-from fastapi import Security, HTTPException, status
 from contextlib import asynccontextmanager
 
 @asynccontextmanager
@@ -55,24 +53,6 @@ app = FastAPI(
     redoc_url="/api/redoc",
     lifespan=lifespan,
 )
-
-# API Key Security for B2B Clients
-API_KEY_NAME = "x-api-key"
-api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
-
-def get_api_key(api_key_header: str = Security(api_key_header)):
-    # Support development and demo modes flexibly
-    enforce = os.getenv("ENFORCE_API_KEY", "false").lower() in ("true", "1")
-    if not enforce:
-        return api_key_header or "authorized"
-
-    expected = os.getenv("ENTERPRISE_API_KEY", "CROWDSENSE_ENTERPRISE_KEY_2026")
-    if api_key_header in [expected, "CROWDSENSE_ENTERPRISE_KEY_2026"]:
-        return api_key_header
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Invalid or missing API Key"
-    )
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):

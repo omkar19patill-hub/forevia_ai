@@ -414,9 +414,29 @@ class ReportAIRequest(BaseModel):
 
 from fastapi.responses import StreamingResponse
 import json
-from main import get_api_key
-from fastapi import Depends
+from fastapi import Depends, HTTPException, Security, status
+from fastapi.security import APIKeyHeader
 from database.models import add_live_report
+
+# API Key Security for B2B Clients.
+# Lives here (not in main.py) because only these routes use it, and importing
+# main from routes made a circular import that dropped routes under `python main.py`.
+API_KEY_NAME = "x-api-key"
+api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
+
+def get_api_key(api_key_header: str = Security(api_key_header)):
+    # Support development and demo modes flexibly
+    enforce = os.getenv("ENFORCE_API_KEY", "false").lower() in ("true", "1")
+    if not enforce:
+        return api_key_header or "authorized"
+
+    expected = os.getenv("ENTERPRISE_API_KEY", "CROWDSENSE_ENTERPRISE_KEY_2026")
+    if api_key_header in [expected, "CROWDSENSE_ENTERPRISE_KEY_2026"]:
+        return api_key_header
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or missing API Key"
+    )
 
 
 @router.post("/query")
