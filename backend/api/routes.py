@@ -1,5 +1,4 @@
 import os
-import joblib
 import random
 import asyncio
 from datetime import datetime
@@ -7,6 +6,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 from agents.langgraph_flow import run_agent
 from tools.mumbai_context import MUMBAI_LOCATIONS
+from model.inference import load_resources, predict_crowd, location_profile, MONTH_WEATHER
 from model.cascade_engine import (
     propagate_cascade,
     compute_network_pulse,
@@ -16,14 +16,19 @@ from model.cascade_engine import (
 
 router = APIRouter()
 
-MODEL_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(__file__)), "model", "crowd_model.pkl"
-)
-try:
-    crowd_model = joblib.load(MODEL_PATH)
-except Exception as e:
-    crowd_model = None
-    print(f"Could not load model: {e}")
+# Same cached model that predict_crowd uses (loaded once, not twice)
+crowd_model, _ = load_resources()
+if crowd_model is None:
+    print("Could not load model: crowd_model.pkl missing")
+
+
+def _model_score(location: str, hour: int, meta: dict) -> int | None:
+    """Crowd score 0-100 from the trained model, or None if it fails (caller falls back)."""
+    is_weekend = 1 if datetime.now().weekday() >= 5 else 0
+    label, score, _, _ = predict_crowd(
+        {"location": location, "hour": hour, "day_type": is_weekend}, meta
+    )
+    return None if label is None else int(round(score))
 
 
 @router.get("/health")
@@ -44,7 +49,6 @@ async def debug_signals(location: str, hour: int | None = None):
     DEBUG endpoint: Returns all 10 raw parameter values used by the ML model.
     For judges to examine data transparency - shows exactly what signals are fetched.
     """
-    from datetime import datetime
     from tools.weather_tool import get_weather
     from tools.traffic_tool import get_traffic
     from tools.tide_tool import get_tides
@@ -57,12 +61,11 @@ async def debug_signals(location: str, hour: int | None = None):
     h = hour if hour is not None else now.hour
     day_of_week = now.weekday()
     is_weekend = 1 if day_of_week >= 5 else 0
-    is_workday = 1 - is_weekend
-    
+
     # Get location metadata
     meta = get_location_metadata(location) or {"type": "railway", "lat": 19.0760, "lon": 72.8777}
     loc_type = meta.get("type", "railway")
-    
+
     # Fetch all real-time signals
     weather = get_weather(lat=meta.get("lat", 19.0760), lon=meta.get("lon", 72.8777))
     traffic = get_traffic(
@@ -77,51 +80,31 @@ async def debug_signals(location: str, hour: int | None = None):
     aqi = get_aqi()
     social = get_x_signals(location=location)
     
-    # Build the 10 feature values
-    zone_id = abs(hash(location)) % 50
-    cat_map = {
-        "railway": 0, "beach": 1, "market": 2, "office_zone": 3,
-        "religious": 4, "hospital": 5, "airport": 6, "stadium": 7,
-        "tourism": 8, "transit_hub": 9, "metro": 10, "bus_stop": 11,
-        "auto_zone": 12, "mall": 13
-    }
-    category = cat_map.get(loc_type, 0)
-    
-    # Area type (0=residential, 1=commercial, 2=mixed, 3=tourist)
-    area_type_map = {
-        "railway": 2, "metro": 2, "transit_hub": 2, "office_zone": 1,
-        "mall": 1, "market": 2, "beach": 3, "tourism": 3,
-        "religious": 2, "residential": 0
-    }
-    area_type = area_type_map.get(loc_type, 2)
-    
-    # Weather condition encoding
-    weather_cond = weather.get("condition", "Clear").lower()
-    weather_map = {"clear": 0, "cloudy": 1, "rain": 2, "thunderstorm": 3, "fog": 4}
-    weather_encoded = next((v for k, v in weather_map.items() if k in weather_cond), 0)
-    
-    # Month check for monsoon (June-Sept)
-    is_monsoon = 1 if now.month in [6, 7, 8, 9] else 0
-    
-    # Simple holiday check (weekends + known holidays)
-    is_holiday = is_weekend  # Simplified
+    # The 10 values exactly as predict_crowd encodes them for the model
+    _, _, feature_array, _ = predict_crowd(
+        {"location": location, "hour": h, "day_type": is_weekend}, meta
+    )
+    fa = feature_array or [None] * 10
+    zone, category, area_type = location_profile(
+        location, loc_type, meta.get("lat", 19.0760), meta.get("lon", 72.8777)
+    )
 
     signals = {
         # Core temporal features
-        "day_of_week": {"value": day_of_week, "label": "Day of Week (0=Mon)", "source": "system", "raw": now.strftime("%A")},
-        "hour": {"value": h, "label": "Hour of Day", "source": "user_input", "raw": f"{h}:00"},
-        "is_weekend": {"value": is_weekend, "label": "Is Weekend", "source": "derived", "raw": day_of_week >= 5},
-        "is_workday": {"value": is_workday, "label": "Is Workday", "source": "derived", "raw": day_of_week < 5},
-        
-        # Location features  
-        "zone": {"value": zone_id, "label": "Zone ID", "source": "location_hash", "raw": location},
-        "category": {"value": category, "label": "Category", "source": "location_meta", "raw": loc_type},
-        "area_type": {"value": area_type, "label": "Area Type", "source": "location_meta", "raw": ["residential", "commercial", "mixed", "tourist"][area_type]},
-        
-        # Weather features (Live API)
-        "weather_condition": {"value": weather_encoded, "label": "Weather Condition", "source": "OpenWeather API", "raw": weather.get("condition", "N/A")},
-        "is_monsoon_season": {"value": is_monsoon, "label": "Monsoon Season", "source": "derived", "raw": now.month in [6,7,8,9]},
-        "is_public_holiday": {"value": is_holiday, "label": "Public Holiday", "source": "calendar", "raw": "Weekend" if is_weekend else "No"},
+        "day_of_week": {"value": fa[0], "label": "Day of Week (encoded)", "source": "system", "raw": now.strftime("%A")},
+        "hour": {"value": fa[1], "label": "Hour of Day", "source": "user_input", "raw": f"{h}:00"},
+        "is_weekend": {"value": fa[2], "label": "Is Weekend", "source": "derived", "raw": day_of_week >= 5},
+        "is_workday": {"value": fa[3], "label": "Is Workday", "source": "derived", "raw": day_of_week < 5},
+
+        # Location features
+        "zone": {"value": fa[4], "label": "Zone (encoded)", "source": "location_profile", "raw": zone},
+        "category": {"value": fa[5], "label": "Category (encoded)", "source": "location_profile", "raw": category},
+        "area_type": {"value": fa[6], "label": "Area Type (encoded)", "source": "location_profile", "raw": area_type},
+
+        # The model's weather label comes from the month, as in the training data
+        "weather_condition": {"value": fa[7], "label": "Weather Condition (encoded)", "source": "month", "raw": MONTH_WEATHER[now.month]},
+        "is_monsoon_season": {"value": fa[8], "label": "Monsoon Season", "source": "derived", "raw": now.month in [6,7,8,9]},
+        "is_public_holiday": {"value": fa[9], "label": "Public Holiday", "source": "none", "raw": "No (no holiday calendar yet)"},
     }
 
     # Additional signals not in the 10 but relevant for judges
@@ -147,10 +130,7 @@ async def debug_signals(location: str, hour: int | None = None):
         "ml_model_features": {
             "count": 10,
             "features": signals,
-            "feature_array": [
-                day_of_week, h, is_weekend, is_workday, zone_id, category, area_type,
-                weather_encoded, is_monsoon, is_holiday
-            ]
+            "feature_array": feature_array,
         },
         "additional_live_signals": extra_signals,
         "data_sources": {
@@ -178,7 +158,6 @@ async def predict_detailed(location: str, hour: int | None = None):
     Returns all 10 ML model parameters with live/simulated source labels
     AND the model-based crowd prediction with confidence.
     """
-    from datetime import datetime
     from tools.weather_tool import get_weather
     from tools.traffic_tool import get_traffic
     from tools.tide_tool import get_tides
@@ -186,14 +165,11 @@ async def predict_detailed(location: str, hour: int | None = None):
     from tools.aqi_tool import get_aqi
     from tools.x_tool import get_x_signals
     from tools.mumbai_context import get_location_metadata
-    import math
-    
+
     now = datetime.now()
     h = hour if hour is not None else now.hour
-    day_of_week = now.weekday()
-    is_weekend = 1 if day_of_week >= 5 else 0
-    is_workday = 1 - is_weekend
-    
+    is_weekend = 1 if now.weekday() >= 5 else 0
+
     # Get location metadata
     meta = get_location_metadata(location) or {"type": "railway", "lat": 19.0760, "lon": 72.8777}
     loc_type = meta.get("type", "railway")
@@ -220,35 +196,11 @@ async def predict_detailed(location: str, hour: int | None = None):
     social = get_x_signals(location=location)
     social_source = "live" if "Live" in social.get("status", "") else "simulated"
     
-    # Build the 10 feature values with sources
-    zone_id = abs(hash(location)) % 50
-    cat_map = {
-        "railway": 0, "beach": 1, "market": 2, "office_zone": 3,
-        "religious": 4, "hospital": 5, "airport": 6, "stadium": 7,
-        "tourism": 8, "transit_hub": 9, "metro": 10, "bus_stop": 11,
-        "auto_zone": 12, "mall": 13
-    }
-    category = cat_map.get(loc_type, 0)
-    
-    area_type_map = {
-        "railway": 2, "metro": 2, "transit_hub": 2, "office_zone": 1,
-        "mall": 1, "market": 2, "beach": 3, "tourism": 3,
-        "religious": 2, "residential": 0
-    }
-    area_type = area_type_map.get(loc_type, 2)
-    
-    weather_cond = weather.get("condition", "Clear").lower()
-    weather_map = {"clear": 0, "cloudy": 1, "rain": 2, "thunderstorm": 3, "fog": 4}
-    weather_encoded = next((v for k, v in weather_map.items() if k in weather_cond), 0)
-    
-    is_monsoon = 1 if now.month in [6, 7, 8, 9] else 0
-    is_holiday = is_weekend
-
-    # Build feature array for ML model
-    feature_values = [
-        day_of_week, h, is_weekend, is_workday, zone_id, category, area_type,
-        weather_encoded, is_monsoon, is_holiday
-    ]
+    # Run the trained model; it also returns the 10 encoded values it was given
+    label, ml_score, ml_features, ml_confidence = predict_crowd(
+        {"location": location, "hour": h, "day_type": is_weekend}, meta
+    )
+    feature_values = ml_features or [None] * 10
 
     feature_names = [
         "day_of_week", "hour", "is_weekend", "is_workday", "zone", "category", "area_type",
@@ -256,8 +208,8 @@ async def predict_detailed(location: str, hour: int | None = None):
     ]
 
     feature_sources = [
-        "system", "user_input", "derived", "derived", "location_hash", "location_meta", "location_meta",
-        weather_source, "derived", "calendar"
+        "system", "user_input", "derived", "derived", "location_profile", "location_profile", "location_profile",
+        "month", "derived", "none"
     ]
     
     # Create detailed features list
@@ -271,61 +223,22 @@ async def predict_detailed(location: str, hour: int | None = None):
             "is_live": source in ["live", "system", "user_input", "OpenWeather API"] or "API" in str(source)
         })
     
-    # Run ML model prediction
-    prediction_result = {
-        "crowd_score": None,
-        "crowd_label": None,
-        "confidence": None,
-        "model_used": None
-    }
-    
-    if crowd_model:
-        try:
-            features_array = [feature_values]  # 2D array for sklearn
-            proba = crowd_model.predict_proba(features_array)[0]
-            score = int(round(proba[1] * 30 + proba[2] * 65 + proba[3] * 100))
-            confidence = float(max(proba))
-            
-            # Determine label
-            if score <= 30:
-                label = "Low"
-            elif score <= 60:
-                label = "Moderate"
-            elif score <= 80:
-                label = "High"
-            else:
-                label = "Very High"
-            
-            prediction_result = {
-                "crowd_score": score,
-                "crowd_label": label,
-                "confidence": round(confidence * 100, 1),
-                "model_used": "Random Forest (ML)",
-                "class_probabilities": {
-                    "low": round(proba[0] * 100, 1),
-                    "moderate": round(proba[1] * 100, 1),
-                    "high": round(proba[2] * 100, 1),
-                    "very_high": round(proba[3] * 100, 1)
-                }
-            }
-        except Exception as e:
-            # Fall back to heuristic
-            score = get_mock_crowd_score(location, h, "weekend" if is_weekend else "weekday")
-            prediction_result = {
-                "crowd_score": score,
-                "crowd_label": "Moderate" if score <= 60 else "High" if score <= 80 else "Very High",
-                "confidence": 70.0,
-                "model_used": "Heuristic (ML model error)",
-                "error": str(e)
-            }
+    if label is not None:
+        # Regressor: one score, no class probabilities. Confidence is the heuristic in _confidence_from_ml.
+        prediction_result = {
+            "crowd_score": int(round(ml_score)),
+            "crowd_label": label,  # same label the chat agent shows
+            "confidence": round(ml_confidence * 100, 1),
+            "model_used": "Random Forest (ML)",
+        }
     else:
-        # No ML model - use heuristic
+        # Model missing or failed - use heuristic
         score = get_mock_crowd_score(location, h, "weekend" if is_weekend else "weekday")
         prediction_result = {
             "crowd_score": score,
             "crowd_label": "Moderate" if score <= 60 else "High" if score <= 80 else "Very High",
             "confidence": 65.0,
-            "model_used": "Heuristic (no ML model loaded)"
+            "model_used": "Heuristic (ML model unavailable)"
         }
     
     # Calculate live data percentage
@@ -558,7 +471,6 @@ async def agent_query_stream(req: QueryRequest, api_key: str = Depends(get_api_k
 @router.get("/compare")
 async def compare_locations(hour: int):
     """Compare ALL Mumbai zones by predicted crowd score for a given hour."""
-    from datetime import datetime
     import math
 
     # Determine current day type
@@ -570,47 +482,7 @@ async def compare_locations(hour: int):
         loc_type = meta.get("type", "railway")
 
         # --- Try ML model inference first ---
-        ml_score = None
-        if crowd_model:
-            try:
-                day_of_week = now.weekday()
-                is_weekend_int = 1 if is_weekend else 0
-                is_workday_int = 0 if is_weekend else 1
-                # Zone encoding: use hash for a stable numeric zone ID
-                zone_id = abs(hash(loc_name)) % 50
-                # Category encoding by type
-                cat_map = {
-                    "railway": 0,
-                    "beach": 1,
-                    "market": 2,
-                    "office_zone": 3,
-                    "religious": 4,
-                    "hospital": 5,
-                    "airport": 6,
-                    "stadium": 7,
-                    "tourism": 8,
-                    "transit_hub": 9,
-                }
-                cat = cat_map.get(loc_type, 0)
-                features = [
-                    [
-                        day_of_week,
-                        hour,
-                        is_weekend_int,
-                        is_workday_int,
-                        zone_id,
-                        cat,
-                        0,
-                        0,
-                        0,
-                        0,
-                    ]
-                ]
-                proba = crowd_model.predict_proba(features)[0]
-                # Map 4-class probability to 0-100 score
-                ml_score = int(round(proba[1] * 30 + proba[2] * 65 + proba[3] * 100))
-            except Exception:
-                ml_score = None
+        ml_score = _model_score(loc_name, hour, meta)
 
         if ml_score is not None:
             score = ml_score
@@ -806,9 +678,6 @@ def _build_all_zone_scores(
     Uses the ML model where possible, falls back to heuristics.
     Optionally enriches with live weather signal.
     """
-    import math
-    from datetime import datetime
-
     now = datetime.now()
     h = hour if hour is not None else now.hour
     is_weekend = now.weekday() >= 5
@@ -831,46 +700,10 @@ def _build_all_zone_scores(
     for loc_name, meta in MUMBAI_LOCATIONS.items():
         loc_type = meta.get("type", "railway")
 
-        # Try ML model first
-        score = None
-        if crowd_model:
-            try:
-                iw = 1 if is_weekend else 0
-                zone_id = abs(hash(loc_name)) % 50
-                cat_map = {
-                    "railway": 0,
-                    "beach": 1,
-                    "market": 2,
-                    "office_zone": 3,
-                    "religious": 4,
-                    "airport": 5,
-                    "stadium": 6,
-                    "tourism": 7,
-                    "transit_hub": 8,
-                    "metro": 9,
-                    "bus_stop": 10,
-                    "auto_zone": 11,
-                }
-                cat = cat_map.get(loc_type, 0)
-                features = [
-                    [
-                        now.weekday(),
-                        h,
-                        iw,
-                        1 - iw,
-                        zone_id,
-                        cat,
-                        0,
-                        0,
-                        0,
-                        0,
-                    ]
-                ]
-                proba = crowd_model.predict_proba(features)[0]
-                score = int(round(proba[1] * 30 + proba[2] * 65 + proba[3] * 100))
-                score = min(100, max(0, score + weather_penalty))
-            except Exception:
-                score = None
+        # Try ML model first, then add the live rain boost on top
+        score = _model_score(loc_name, h, meta)
+        if score is not None:
+            score = min(100, max(0, score + weather_penalty))
 
         if score is None:
             score = get_mock_crowd_score(
@@ -953,37 +786,11 @@ async def get_safety_score(location: str):
 
     # 1. Crowd score
     now = datetime.now()
-    crowd_score = get_mock_crowd_score(
-        location, now.hour, "weekend" if now.weekday() >= 5 else "weekday"
-    )
-    if crowd_model:
-        try:
-            iw = 1 if now.weekday() >= 5 else 0
-            cat_map = {
-                "railway": 0,
-                "beach": 1,
-                "market": 2,
-                "office_zone": 3,
-                "religious": 4,
-            }
-            features = [
-                [
-                    now.weekday(),
-                    now.hour,
-                    iw,
-                    1 - iw,
-                    abs(hash(location)) % 50,
-                    cat_map.get(meta.get("type", "railway"), 0),
-                    0,
-                    0,
-                    0,
-                    0,
-                ]
-            ]
-            proba = crowd_model.predict_proba(features)[0]
-            crowd_score = int(round(proba[1] * 30 + proba[2] * 65 + proba[3] * 100))
-        except Exception:
-            pass
+    crowd_score = _model_score(location, now.hour, meta)
+    if crowd_score is None:
+        crowd_score = get_mock_crowd_score(
+            location, now.hour, "weekend" if now.weekday() >= 5 else "weekday"
+        )
 
     # 2. AQI (real API call)
     aqi_val = 85
@@ -1061,38 +868,11 @@ async def get_cascade(origin: str = "Dadar Station", score: int | None = None, h
     h = hour if hour is not None else now.hour
 
     if score is None:
+        score = _model_score(origin, h, MUMBAI_LOCATIONS.get(origin, {}))
+    if score is None:
         score = get_mock_crowd_score(
             origin, h, "weekend" if now.weekday() >= 5 else "weekday"
         )
-        if crowd_model:
-            try:
-                meta = MUMBAI_LOCATIONS.get(origin, {})
-                iw = 1 if now.weekday() >= 5 else 0
-                cat_map = {
-                    "railway": 0,
-                    "beach": 1,
-                    "market": 2,
-                    "office_zone": 3,
-                    "religious": 4,
-                }
-                features = [
-                    [
-                        now.weekday(),
-                        h,
-                        iw,
-                        1 - iw,
-                        abs(hash(origin)) % 50,
-                        cat_map.get(meta.get("type", "railway"), 0),
-                        0,
-                        0,
-                        0,
-                        0,
-                    ]
-                ]
-                proba = crowd_model.predict_proba(features)[0]
-                score = int(round(proba[1] * 30 + proba[2] * 65 + proba[3] * 100))
-            except Exception:
-                pass
 
     waves = propagate_cascade(origin, score, h)
     meta = MUMBAI_LOCATIONS.get(origin, {})

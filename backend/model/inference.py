@@ -4,6 +4,7 @@ import joblib
 import pandas as pd
 import numpy as np
 import warnings
+from datetime import datetime
 warnings.filterwarnings('ignore', category=UserWarning)
 
 # Paths
@@ -149,7 +150,6 @@ def predict_crowd(state: dict, location_metadata: dict = None):
     )
 
     # Determine current month for monsoon season (June-September)
-    from datetime import datetime
     current_month = datetime.now().month
     is_monsoon = 1 if current_month in [6, 7, 8, 9] else 0
     
