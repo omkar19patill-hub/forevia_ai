@@ -1,4 +1,4 @@
-# forevia_ai
+# ForeVia AI
 
 Forevia uses machine learning and AI agents to predict crowd levels across 20+ key locations in Mumbai (railway stations, beaches, temples, markets). It helps commuters plan their trips and city planners understand historical patterns.
 
