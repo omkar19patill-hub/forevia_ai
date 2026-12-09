@@ -22,13 +22,29 @@ if crowd_model is None:
     print("Could not load model: crowd_model.pkl missing")
 
 
-def _model_score(location: str, hour: int, meta: dict) -> int | None:
-    """Crowd score 0-100 from the trained model, or None if it fails (caller falls back)."""
-    is_weekend = 1 if datetime.now().weekday() >= 5 else 0
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+WEEKEND = ["Saturday", "Sunday"]
+
+
+def _model_score(location: str, hour: int, meta: dict, day_name: str | None = None) -> int | None:
+    """Crowd score 0-100 from the trained model, or None if it fails (caller falls back).
+    day_name ("Monday".."Sunday") scores that day; None means today."""
+    day = day_name or datetime.now().strftime("%A")
+    is_weekend = 1 if day in WEEKEND else 0
     label, score, _, _ = predict_crowd(
-        {"location": location, "hour": hour, "day_type": is_weekend}, meta
+        {"location": location, "hour": hour, "day_type": is_weekend}, meta, day_name
     )
     return None if label is None else int(round(score))
+
+
+def _find_meta(location: str) -> dict | None:
+    """Exact name first, then the loose match the heuristic always used."""
+    if location in MUMBAI_LOCATIONS:
+        return MUMBAI_LOCATIONS[location]
+    for loc_name, loc_meta in MUMBAI_LOCATIONS.items():
+        if location.lower() in loc_name.lower() or loc_name.lower() in location.lower():
+            return loc_meta
+    return None
 
 
 @router.get("/health")
@@ -567,17 +583,8 @@ async def compare_locations(hour: int):
 
 def get_mock_crowd_score(location: str, hour: int, day_type: str) -> int:
     import math
-    from tools.mumbai_context import MUMBAI_LOCATIONS
 
-    meta = None
-    # Loose matching since location names can vary slightly
-    for loc_name, loc_meta in MUMBAI_LOCATIONS.items():
-        if location.lower() in loc_name.lower() or loc_name.lower() in location.lower():
-            meta = loc_meta
-            break
-
-    if not meta:
-        meta = {"type": "transit_hub"}  # Default fallback
+    meta = _find_meta(location) or {"type": "transit_hub"}  # Default fallback
 
     loc_type = meta.get("type", "railway")
     is_weekend = day_type.lower() == "weekend"
@@ -638,9 +645,16 @@ def get_mock_crowd_score(location: str, hour: int, day_type: str) -> int:
 @router.get("/best-time")
 async def best_time(location: str, day_type: str = "weekday"):
     """Return top 3 lowest-crowd windows for a given location and day type (hours 5-23)."""
+    meta = _find_meta(location) or {}
+    days = WEEKEND if day_type.lower() == "weekend" else WEEKDAYS
     scores = []
     for hour in range(5, 24):
-        score = get_mock_crowd_score(location, hour, day_type)
+        # Model score averaged over every day of that type (all weekdays, or Sat + Sun)
+        day_scores = [_model_score(location, hour, meta, d) for d in days]
+        if None in day_scores:
+            score = get_mock_crowd_score(location, hour, day_type)
+        else:
+            score = int(round(sum(day_scores) / len(day_scores)))
         scores.append({"hour": hour, "crowd_score": score})
 
     # Sort by lowest crowd_score
@@ -652,15 +666,18 @@ async def best_time(location: str, day_type: str = "weekday"):
 @router.get("/heatmap")
 async def heatmap(location: str):
     """Return 7x18 matrix (days x hours) of crowd scores for a given location (Days 0-6, Hours 5-22)."""
-    # Assuming day 0-4 are weekdays, 5-6 are weekends
+    # Rows are Monday..Sunday (the frontend labels them Mon..Sun)
+    meta = _find_meta(location) or {}
     heatmap_data = []
 
-    for day_idx in range(7):
+    for day_idx, day_name in enumerate(WEEKDAYS + WEEKEND):
         day_type = "weekday" if day_idx < 5 else "weekend"
         day_scores = []
         # 18 hours: 5 to 22 inclusive
         for hour in range(5, 23):
-            score = get_mock_crowd_score(location, hour, day_type)
+            score = _model_score(location, hour, meta, day_name)
+            if score is None:
+                score = get_mock_crowd_score(location, hour, day_type)
             day_scores.append(score)
         heatmap_data.append(day_scores)
 

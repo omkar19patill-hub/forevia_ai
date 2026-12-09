@@ -46,11 +46,26 @@ calls = {}
 real_predict = inference.predict_crowd
 
 
-def spy(state, meta=None):
-    result = real_predict(state, meta)
+def day_code(name):
+    return int(inference.load_resources()[1]["day_of_week"].transform([name])[0])
+
+
+def spy(state, meta=None, day_name=None):
+    result = real_predict(state, meta, day_name)
     assert result[0] is not None, f"model failed for {state}"
-    calls[state["location"]] = (state, result)
+    if day_name:  # heatmap / best-time: the asked day and its weekend flag reach the model
+        f = result[2]
+        assert f[0] == day_code(day_name), (day_name, f)
+        assert f[2] == (1 if day_name in ("Saturday", "Sunday") else 0), (day_name, f)
+    else:
+        calls[state["location"]] = (state, result)
     return result
+
+
+def expected(location, hour, day_name):
+    weekend = 1 if day_name in ("Saturday", "Sunday") else 0
+    meta = routes.MUMBAI_LOCATIONS[location]
+    return real_predict({"location": location, "hour": hour, "day_type": weekend}, meta, day_name)[1]
 
 
 routes.predict_crowd = spy
@@ -105,12 +120,29 @@ def check_all_urls(when):
         assert c["origin_score"] == score_of(c["origin"]), c
 
     # Every model call got the right day, weekend flag and no holiday
-    day_code = int(inference.load_resources()[1]["day_of_week"].transform([when.strftime("%A")])[0])
+    today = day_code(when.strftime("%A"))
     for state, (_, _, f, _) in calls.values():
         assert state["day_type"] == is_weekend
-        assert f[0] == day_code and f[2] == is_weekend and f[3] == 1 - is_weekend
+        assert f[0] == today and f[2] == is_weekend and f[3] == 1 - is_weekend
         assert f[9] == 0, "weekend must not be sent as a public holiday"
     print(f"OK {when:%A}: {len(calls)} locations scored by the model, weekend={is_weekend}")
+
+
+def check_heatmap_and_best_time():
+    client = TestClient(app)
+    days = routes.WEEKDAYS + routes.WEEKEND
+
+    r = client.get("/heatmap", params={"location": "Dadar Station"}).json()
+    for d, day in enumerate(days):  # rows Monday..Sunday
+        for i, hour in enumerate(range(5, 23)):
+            assert r["heatmap"][d][i] == int(round(expected("Dadar Station", hour, day))), (day, hour)
+
+    for day_type, group in (("weekday", routes.WEEKDAYS), ("weekend", routes.WEEKEND)):
+        r = client.get("/best-time", params={"location": "Juhu Beach", "day_type": day_type}).json()
+        for slot in r["best_times"]:
+            mean = sum(int(round(expected("Juhu Beach", slot["hour"], d))) for d in group) / len(group)
+            assert slot["crowd_score"] == int(round(mean)), (day_type, slot)
+    print("OK heatmap (Mon..Sun) and best-time (weekday/weekend) use the model")
 
 
 app = FastAPI()
@@ -120,3 +152,4 @@ if __name__ == "__main__":
     assert routes.crowd_model is not None, "crowd_model.pkl not loaded"
     check_all_urls(datetime(2026, 12, 9, 9))   # Wednesday
     check_all_urls(datetime(2026, 12, 12, 9))  # Saturday
+    check_heatmap_and_best_time()
