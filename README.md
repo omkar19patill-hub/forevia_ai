@@ -4,7 +4,7 @@ Forevia uses machine learning and AI agents to predict crowd levels across 20+ k
 
 ---
 
-## 🏗️ Project Structure
+## Project Structure
 - `backend/`: FastAPI server with ML inference and agent logic.
 - `frontend/`: Next.js frontend for the commuter dashboard.
 - `model/`: Machine learning model training scripts and saved weights.
@@ -13,7 +13,7 @@ Forevia uses machine learning and AI agents to predict crowd levels across 20+ k
 
 ---
 
-## 🛠️ Getting Started
+##  Getting Started
 
 ### 1. Prerequisite Environments
 - **Python**: 3.10+
@@ -68,7 +68,7 @@ The frontend provides a real-time dashboard for commuters.
 
 ---
 
-## 🧠 Key Features
+## Key Features
 - **Real-time Crowd Prediction**: Uses a Random Forest Classifier trained on synthetic Mumbai behavioral data.
 - **AI-Powered Reasoning**: LangGraph agents explain *why* it's crowded using live weather and traffic signals.
 - **Scenario Simulation**: Toggle "Monsoon" or "Festival" modes to see how predictions change.
