@@ -20,20 +20,15 @@ def test_model():
     features = [
         'day_of_week', 'hour', 'is_weekend', 'is_workday', 'zone', 
         'category', 'area_type', 'weather_condition', 'is_monsoon_season', 
-        'is_public_holiday', 'temp', 'humidity', 'windspeed', 'precipprob', 
-        'holiday_type', 'line_density'
+        'is_public_holiday'
     ]
 
     # Reconstruct exact LabelEncoders used during training
     les = {}
     for feature in features:
-        if feature in df_ref.columns and df_ref[feature].dtype == 'object':
+        if feature in df_ref.columns and not pd.api.types.is_numeric_dtype(df_ref[feature]):
             le = LabelEncoder()
             le.fit(df_ref[feature].astype(str))
-            les[feature] = le
-        elif feature == 'holiday_type':
-            le = LabelEncoder()
-            le.fit(['None', 'Gazetted', 'Restricted'])
             les[feature] = le
         elif feature == 'weather_condition':
             # Need to handle potential unseen categories
@@ -67,8 +62,6 @@ def test_model():
                 'area_type': 'office',
                 'weather_condition': get_closest_category('Clear/Cool', 'weather_condition'), 
                 'is_monsoon_season': 0, 'is_public_holiday': 0,
-                'temp': 28.0, 'humidity': 45.0, 'windspeed': 15.0, 'precipprob': 0,
-                'holiday_type': 'None', 'line_density': 10
             }
         },
         {
@@ -80,8 +73,6 @@ def test_model():
                 'area_type': 'transit',
                 'weather_condition': get_closest_category('Clear/Cool', 'weather_condition'), # Limited in dataset sample
                 'is_monsoon_season': 1, 'is_public_holiday': 0,
-                'temp': 24.0, 'humidity': 90.0, 'windspeed': 25.0, 'precipprob': 80,
-                'holiday_type': 'None', 'line_density': 12
             }
         },
         {
@@ -93,8 +84,6 @@ def test_model():
                 'area_type': 'residential',
                 'weather_condition': get_closest_category('Clear/Cool', 'weather_condition'),
                 'is_monsoon_season': 0, 'is_public_holiday': 0,
-                'temp': 22.0, 'humidity': 40.0, 'windspeed': 10.0, 'precipprob': 0,
-                'holiday_type': 'None', 'line_density': 8
             }
         }
     ]

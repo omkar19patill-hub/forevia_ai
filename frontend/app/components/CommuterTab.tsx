@@ -88,7 +88,7 @@ const SUGGESTIONS = [
 const AGENT_STEPS = [
   { id: "parse", label: "PARSE & LOCATE", detail: "NLP · Zone Registry", icon: "✓" },
   { id: "signals", label: "GATHER SIGNALS", detail: "Weather · Traffic · AQI", icon: "✓" },
-  { id: "model", label: "RUN ML MODEL", detail: "Random Forest · 16 Features", icon: "✓" },
+  { id: "model", label: "RUN ML MODEL", detail: "Random Forest · 10 Features", icon: "✓" },
   { id: "insights", label: "GENERATE INSIGHTS", detail: "Llama 3.1 · OpenRouter", icon: "✓" },
   { id: "done", label: "ANALYSIS READY", detail: "Results Compiled", icon: "✓" },
 ];

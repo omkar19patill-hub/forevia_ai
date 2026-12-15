@@ -44,10 +44,9 @@ No CCTV. No sensors. No hardware deployments. Just data, machine learning, and A
 │  Mumbai commuter patterns + 5 live external API signals        │
 ├────────────────────────────────────────────────────────────────┤
 │  L2 — FEATURE ENGINEERING                                      │
-│  16-feature vector: hour, day_type, zone, area_type,           │
+│  10-feature vector: hour, day_of_week, zone, area_type,        │
 │  weather_condition, is_monsoon_season, is_public_holiday,      │
-│  temp, humidity, windspeed, precipprob, holiday_type,          │
-│  line_density, is_weekend, is_workday, category                │
+│  is_weekend, is_workday, category                              │
 ├────────────────────────────────────────────────────────────────┤
 │  L3 — ML PREDICTION ENGINE                                     │
 │  Random Forest Regressor (sklearn) → crowd score 0–100         │
@@ -77,14 +76,9 @@ No CCTV. No sensors. No hardware deployments. Just data, machine learning, and A
 The model takes a set of inputs describing *when, where, and what conditions exist* and outputs a **crowd score from 0 to 100** — a continuous numeric representation of expected crowd density at that location and time.
 
 ### Training Data
-We trained using **`mumbai_master_dataset_v3.csv`**, which was merged with:
-- **`rainfall.csv`** — historical Mumbai weather data (temperature, humidity, precipitation probability, wind speed)
-- **`year.csv`** — Indian public holiday calendar with holiday types (Gazetted, Regional, Optional)
-- **`Mumbai Local Train Dataset.csv`** — transit route data used to compute `line_density` (how much train traffic flows through a station)
+We train using **`mumbai_master_dataset_v3.csv`** only. Earlier versions also merged `rainfall.csv` (2016–2020), holiday CSVs (2018–2021) and `Mumbai Local Train Dataset.csv`, but none of them line up with the 2025 crowd data, so `temp`, `humidity`, `windspeed`, `precipprob`, `holiday_type` and `line_density` came out empty or constant and were removed.
 
-This gives us a **rich, multi-source training dataset** that captures environmental, temporal, spatial, and transit-network signals simultaneously.
-
-### The 16 Features Used
+### The 10 Features Used
 
 | Feature | What It Captures |
 |---------|-----------------|
@@ -98,12 +92,6 @@ This gives us a **rich, multi-source training dataset** that captures environmen
 | `weather_condition` | Clear / Rainy / Stormy — live from OpenWeather |
 | `is_monsoon_season` | June–September flag — monsoon redistributes crowd patterns |
 | `is_public_holiday` | Public holidays spike leisure crowds, flatten commuter crowds |
-| `temp` | Temperature — affects outdoor location attendance |
-| `humidity` | Discomfort index — reduces outdoor crowd tolerance |
-| `windspeed` | Relevant for coastal locations (Juhu Beach, Marine Drive) |
-| `precipprob` | Probability of rain — leading indicator of avoided travel |
-| `holiday_type` | Gazetted / Regional / Optional — affects how much the city shuts down |
-| `line_density` | Train route traffic load — busier lines = denser station crowds |
 
 ### Algorithm: Random Forest Regressor
 - **100 decision trees** trained in parallel, each using a random feature subset
@@ -282,7 +270,7 @@ All caches use **`lru_cache` with a 15-minute TTL** (implemented via `int(time.t
 | Metric | Value |
 |--------|-------|
 | Training dataset | `mumbai_master_dataset_v3.csv` + 3 merged datasets |
-| ML features | 16 (spatial, temporal, environmental, transit) |
+| ML features | 10 (spatial, temporal, seasonal) |
 | Agent pipeline steps | 5 nodes (Parse → Fetch → Predict → Explain → Suggest) |
 | External API integrations | 6 (Weather, Traffic, Tides, Events, AQI, Social/X) |
 | REST endpoints | 7 fully implemented |
@@ -318,7 +306,7 @@ The system is **city-agnostic by design**:
 | Judge Question | Answer |
 |---------------|--------|
 | **How is this different from Google Maps?** | Google shows *current* crowding at popular places only. CrowdSense *predicts future* crowd across ALL Mumbai transport modes — including bus stops, auto stands, religious sites, and markets Google doesn't cover — with an AI explanation of *why* and two specific *alternative* recommendations. |
-| **How accurate is the ML model?** | The Random Forest Regressor is trained on 16 features across spatial, temporal, environmental, and transit dimensions. Feature importance is transparently available via `/model-info` and shown in the UI as the "What drove this prediction?" chart — so every prediction is fully explainable. |
+| **How accurate is the ML model?** | The Random Forest Regressor is trained on 10 features across spatial, temporal, and seasonal dimensions. Feature importance is transparently available via `/model-info` and shown in the UI as the "What drove this prediction?" chart — so every prediction is fully explainable. |
 | **Is your data real?** | The training data is a carefully engineered synthetic dataset built on documented real Mumbai behavioral patterns — CR/WR peak hours, monsoon redistribution (June–September), Ganesh Chaturthi festival spikes. Live signals come from real external APIs in real time. |
 | **What if your APIs go down?** | Every API call has a 3-second timeout and a fallback in-memory cache. The system **never crashes and never exposes errors to users**. The UI shows a `Live/Cached` badge so users know data freshness. |
 | **Why not use CCTV?** | CCTV detects *current* crowd — that is estimation, not prediction. CrowdSense predicts *future* crowd based on patterns, context, and live signals. No cameras, no hardware, no installation costs. Deployable anywhere with an internet connection. |

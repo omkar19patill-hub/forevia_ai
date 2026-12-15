@@ -200,10 +200,10 @@ class UnifiedSmartChatModel(BaseChatModel):
         loc = loc_match.group(1).strip() if loc_match else "Mumbai Transit"
         return (
             f"🔴 Rush Hour Dynamics: Peak commuter flow concentrated during primary suburban transit corridors (ML Feature #2: Hour).\n"
-            f"🟡 Station & Interchange Load: High line-density node with multi-directional transfer footfall (ML Features #6 & #16).\n"
+            f"🟡 Station & Interchange Load: Busy interchange node with multi-directional transfer footfall (ML Features #6 & #7).\n"
             f"🟢 Temporal Workday Variance: Typical weekday office commuter movement pattern active across railway network (ML Features #3 & #4).\n"
             f"🔵 Local Network Synchronization: Spillover pressure aligned with adjacent suburban railway arterial lines.\n"
-            f"🟣 Weather & Environmental Stability: Normal transit conditions without monsoon inundation disruption (ML Feature #14)."
+            f"🟣 Weather & Environmental Stability: Normal transit conditions without monsoon inundation disruption (ML Feature #8)."
         )
 
     def _generate(self, messages: List[BaseMessage], stop: Optional[List[str]] = None, **kwargs: Any) -> ChatResult:
