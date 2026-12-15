@@ -680,7 +680,7 @@ def build_explanation_node(state: AgentState):
         area_type_val = 2
         weather_cond_val = 0
         is_monsoon_val = 1 if is_monsoon_season else 0
-        is_holiday_val = is_weekend
+        is_holiday_val = 0  # no holiday calendar yet; a weekend is not a public holiday
 
     # Live context for the LLM prompt (not model inputs any more)
     temp_val = temp

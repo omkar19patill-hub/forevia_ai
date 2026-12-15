@@ -4,6 +4,7 @@ import joblib
 import pandas as pd
 import numpy as np
 import warnings
+from datetime import datetime
 warnings.filterwarnings('ignore', category=UserWarning)
 
 # Paths
@@ -112,10 +113,11 @@ def location_profile(name: str, loc_type: str, lat: float, lon: float):
     return zone, DEFAULT_CATEGORY[area_type], area_type
 
 
-def predict_crowd(state: dict, location_metadata: dict = None):
+def predict_crowd(state: dict, location_metadata: dict = None, day_name: str | None = None):
     """
     Predicts crowd score using the trained Random Forest model.
     Maps AgentState to model features with proper location-specific context.
+    day_name ("Monday".."Sunday") overrides today's weekday; is_weekend still comes from state.
     Returns: (label, score, feature_values_array, confidence)
     """
     model, encoders = load_resources()
@@ -149,14 +151,12 @@ def predict_crowd(state: dict, location_metadata: dict = None):
     )
 
     # Determine current month for monsoon season (June-September)
-    from datetime import datetime
     current_month = datetime.now().month
     is_monsoon = 1 if current_month in [6, 7, 8, 9] else 0
     
     # Day of week mapping
     day_names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-    current_day = datetime.now().weekday()
-    day_of_week = day_names[current_day]
+    day_of_week = day_name or day_names[datetime.now().weekday()]
     
     # Raw data for prediction
     raw_data = {
