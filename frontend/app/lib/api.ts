@@ -94,11 +94,11 @@ export interface ReportAIResponse {
   };
 }
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (typeof window !== "undefined" && window.location.hostname === "localhost"
-    ? "http://localhost:5000"
-    : "https://crowdsense-ai-es1r.onrender.com");
+if (!process.env.NEXT_PUBLIC_API_URL && process.env.NODE_ENV === "production") {
+  throw new Error("NEXT_PUBLIC_API_URL is not set. Set it to your backend URL and rebuild.");
+}
+// Local dev only: backend/main.py runs on port 5000 by default.
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const API_KEY = process.env.NEXT_PUBLIC_API_KEY || "CROWDSENSE_ENTERPRISE_KEY_2026";
 
