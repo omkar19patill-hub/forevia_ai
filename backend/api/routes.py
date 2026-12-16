@@ -52,7 +52,7 @@ async def health_check():
     """System health and model status endpoint."""
     return {
         "status": "healthy",
-        "service": "CrowdSense Urban Intelligence API",
+        "service": "ForeVia AI API",
         "timestamp": datetime.now().isoformat(),
         "model_loaded": crowd_model is not None,
         "version": "1.0.0"

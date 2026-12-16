@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: crowdsense-backend
+    name: forevia-backend
     env: python
     plan: free
     rootDir: backend
