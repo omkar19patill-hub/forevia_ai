@@ -2,6 +2,7 @@ services:
   - type: web
     name: crowdsense-backend
     env: python
+    plan: free
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
@@ -12,7 +13,9 @@ services:
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
-      - key: CROWDSENSE_ENTERPRISE_KEY_2026
+      - key: ENTERPRISE_API_KEY
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
         sync: false
       - key: WORLD_TIDES_API_KEY
         sync: false
