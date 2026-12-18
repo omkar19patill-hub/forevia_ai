@@ -42,6 +42,7 @@ export interface CompareLocation {
 
 export interface CompareResponse {
   ranked_locations: CompareLocation[];
+  offline?: boolean;
 }
 
 export interface ModelInfoResponse {
@@ -61,6 +62,7 @@ export interface PulseResponse {
   total_zones?: number;
   hour?: number;
   day_type?: string;
+  offline?: boolean;
   [key: string]: any;
 }
 
@@ -216,7 +218,7 @@ export const api = {
     try {
       return await fetchJson<CompareResponse>(`/compare?hour=${hour}`);
     } catch {
-      return fallbackCompare(hour);
+      return { ...fallbackCompare(hour), offline: true }; // built-in sample scores, not the model
     }
   },
 
@@ -225,6 +227,7 @@ export const api = {
       return await fetchJson<PulseResponse>("/pulse");
     } catch {
       return {
+        offline: true, // built-in sample values, not the model
         pulse: 68,
         status: "Elevated Rush",
         color: "#F97316",

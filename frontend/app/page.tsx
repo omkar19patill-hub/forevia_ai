@@ -339,7 +339,7 @@ export default function Home() {
         <div style={{ position: "absolute", inset: 0 }}>
           <Image
             src="/crowd-detection.png"
-            alt="AI crowd detection at Mumbai railway station showing real-time passenger counting"
+            alt="Crowded Mumbai railway platform with face-detection boxes drawn over commuters (illustration)"
             fill
             style={{ objectFit: "cover", objectPosition: "center right" }}
             priority
@@ -415,7 +415,7 @@ export default function Home() {
               margin: "0 0 40px",
               animationDelay: "260ms",
             }}>
-              AI crowd prediction for Mumbai&apos;s 14 million daily commuters — based on time, place and context, with traffic and tide shown alongside.
+              AI crowd prediction for Mumbai&apos;s daily commuters — based on time, place and context, with traffic and tide shown alongside.
             </p>
 
             {/* CTA Group */}
@@ -811,7 +811,7 @@ export default function Home() {
                 margin: "0 0 var(--space-8)",
                 animationDelay: "80ms",
               }}>
-                ForeVia is an AI-powered urban intelligence platform built by Team ForeVia. We combine computer vision, multi-signal analysis, and agentic AI to help 14 million daily commuters navigate the city safely and efficiently.
+                ForeVia is an AI-powered urban intelligence platform built by Team ForeVia. We combine computer vision, multi-signal analysis, and agentic AI to help Mumbai&apos;s daily commuters navigate the city safely and efficiently.
               </p>
               <div className="fade-up" style={{ display: "flex", gap: 12, animationDelay: "160ms", flexWrap: "wrap" }}>
                 {!authLoading && isLogged ? (

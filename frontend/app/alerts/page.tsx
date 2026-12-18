@@ -27,6 +27,14 @@ interface Alert {
   time: string;
   crowd: number;
   active: boolean;
+  // "model" = backend prediction, "user" = user report; unset = hardcoded or offline sample.
+  source?: "model" | "user";
+}
+
+function sourceLabel(a: Alert): string {
+  if (a.source === "model") return "PREDICTED";
+  if (a.source === "user") return "USER REPORT";
+  return "SAMPLE";
 }
 
 const INITIAL_ALERTS: Alert[] = [
@@ -68,7 +76,7 @@ export default function AlertsPage() {
     return () => clearInterval(iv);
   }, []);
 
-  // Fetch real-time data from backend
+  // Poll the backend's model predictions (/compare) every 10s
   useEffect(() => {
     const fetchAlerts = async () => {
       try {
@@ -115,9 +123,10 @@ export default function AlertsPage() {
             mode: ((loc.type || "transit").charAt(0).toUpperCase() + (loc.type || "transit").slice(1)).replace("_", " "),
             title,
             desc,
-            time: "Live API",
+            time: data.offline ? "Offline sample" : "Model prediction",
             crowd: score,
             active,
+            source: data.offline ? undefined : "model",
           });
         }
         
@@ -140,7 +149,8 @@ export default function AlertsPage() {
               desc: d.description,
               time: "Just now",
               crowd: d.crowd,
-              active: d.active
+              active: d.active,
+              source: "user" as const,
             }));
           }
         } catch (e) {
@@ -302,10 +312,11 @@ export default function AlertsPage() {
                             {cfg.label}
                           </span>
                           <span style={{ fontFamily: "var(--font-condensed)", fontSize: 10, color: "#555" }}>{alert.mode} · {alert.location}</span>
-                          {alert.active && (
+                          {/* Always label samples so they never look like real data. */}
+                          {(alert.active || !alert.source) && (
                             <span style={{ display: "flex", alignItems: "center", gap: 4, marginLeft: "auto" }}>
                               <span style={{ width: 6, height: 6, borderRadius: "50%", background: cfg.color, animation: "live-pulse 1.4s ease-in-out infinite" }} />
-                              <span style={{ fontFamily: "var(--font-condensed)", fontSize: 9, color: cfg.color, letterSpacing: "0.1em" }}>LIVE</span>
+                              <span style={{ fontFamily: "var(--font-condensed)", fontSize: 9, color: cfg.color, letterSpacing: "0.1em" }}>{sourceLabel(alert)}</span>
                             </span>
                           )}
                         </div>
@@ -364,7 +375,7 @@ export default function AlertsPage() {
               {[
                 { label: "AI Agent", value: "Running", color: "#22C55E" },
                 { label: "Alert Engine", value: "Active", color: "#22C55E" },
-                { label: "Data Feed", value: "Live · 60s cycle", color: "#60A5FA" },
+                { label: "Data Feed", value: "Model predictions · polled every 10s", color: "#60A5FA" },
                 { label: "HITL Reports", value: "3 pending review", color: "#FDE047" },
                 { label: "Zones Monitored", value: "47 / 47", color: "#ccc" },
               ].map(s => (

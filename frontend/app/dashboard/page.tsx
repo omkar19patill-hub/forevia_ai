@@ -57,6 +57,7 @@ export default function DashboardPage() {
   const [criticalCount, setCriticalCount] = useState(0);
   const [liveTopZones, setLiveTopZones] = useState<{ location: string; score: number; type: string }[]>([]);
   const [pulseLoading, setPulseLoading] = useState(true);
+  const [pulseOffline, setPulseOffline] = useState(false);
 
   // Dynamic state replacing static arrays
   const [zonesData, setZonesData] = useState(ZONE_DATA_BASE.map(z => ({ ...z, avgCrowd: z.defaultCrowd })));
@@ -95,6 +96,7 @@ export default function DashboardPage() {
         const d = await api.getPulse();
         if (d) {
           setPulse(d.pulse);
+          setPulseOffline(Boolean(d.offline));
           setPulseStatus(d.status);
           setPulseColor(d.color);
           setPulseAdvice(d.advice);
@@ -241,7 +243,7 @@ export default function DashboardPage() {
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
             <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#22C55E", display: "inline-block", animation: "live-pulse 1.4s ease-in-out infinite" }} />
             <span style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#22C55E" }}>
-              Live City Dashboard · Mumbai Transit Network
+              City Dashboard · Mumbai Crowd Predictions
             </span>
             <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 11, color: "#555" }}>{time} IST</span>
           </div>
@@ -249,7 +251,7 @@ export default function DashboardPage() {
             PREDICTED <span style={{ color: "var(--color-accent)" }}>CROWD OVERVIEW</span>
           </h1>
           <p style={{ fontFamily: "var(--font-body)", fontSize: 14, color: "#666", maxWidth: 600 }}>
-            All transit modes monitored simultaneously — railways, metro, buses, auto zones. Crowd predictions refresh every 60 seconds.
+            Model predictions for railway, metro, bus and auto-zone locations. The pulse refreshes every 15 seconds and zone averages every 60 seconds.
           </p>
         </div>
       </div>
@@ -294,7 +296,7 @@ export default function DashboardPage() {
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
                 <span style={{ width: 8, height: 8, borderRadius: "50%", background: pulseColor, display: "inline-block", animation: "live-pulse 1.4s ease-in-out infinite" }} />
                 <span style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: pulseColor }}>MUMBAI PULSE — {pulseStatus}</span>
-                <span style={{ marginLeft: "auto", fontFamily: "var(--font-condensed)", fontSize: 9, color: pulseLoading ? "#666" : "#22C55E", letterSpacing: "0.1em" }}>{pulseLoading ? "LOADING..." : "● LIVE"}</span>
+                <span style={{ marginLeft: "auto", fontFamily: "var(--font-condensed)", fontSize: 9, color: pulseLoading ? "#666" : "#22C55E", letterSpacing: "0.1em" }}>{pulseLoading ? "LOADING..." : pulseOffline ? "● SAMPLE" : "● PREDICTED"}</span>
               </div>
               <div style={{ fontFamily: "var(--font-heading)", fontSize: "clamp(18px,3vw,32px)", fontWeight: 700, color: "#fff", lineHeight: 1.1, marginBottom: 8 }}>
                 TRANSIT NETWORK <span style={{ color: pulseColor }}>HEALTH SCORE</span>
