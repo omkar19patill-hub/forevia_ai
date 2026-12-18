@@ -43,6 +43,7 @@ export default function PlannerTab() {
   const [selectedStation, setSelectedStation] = useState("Dadar Station");
   const [heatmapData, setHeatmapData] = useState<number[][]>([]);
   const [modelInfo, setModelInfo] = useState<Record<string, number> | null>(null);
+  const [modelInfoOffline, setModelInfoOffline] = useState(false);
 
   const [loadingCompare, setLoadingCompare] = useState(false);
   const [loadingHeatmap, setLoadingHeatmap] = useState(false);
@@ -85,6 +86,7 @@ export default function PlannerTab() {
       try {
         const res = await api.getModelInfo();
         setModelInfo(res.feature_importances);
+        setModelInfoOffline(Boolean(res.offline));
       } catch (err) {
         console.error("Failed to fetch model info", err);
       }
@@ -263,6 +265,7 @@ export default function PlannerTab() {
           }}>
              <h3 className="label-caps" style={{ margin: "0 0 16px", fontSize: 13, color: "var(--text-primary)" }}>
                 Global Agentic Feature Importance
+                {modelInfoOffline && <span style={{ color: "var(--text-muted)" }}> · Offline / sample data</span>}
              </h3>
              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 {!modelInfo ? (

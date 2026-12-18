@@ -155,6 +155,7 @@ export default function CommuterTab() {
   const [heatmapData, setHeatmapData] = useState<number[][] | null>(null);
   const [hourlyForecast, setHourlyForecast] = useState<{ hour: number; crowd_score: number }[]>([]);
   const [featureImportances, setFeatureImportances] = useState<Record<string, number> | null>(null);
+  const [modelInfoOffline, setModelInfoOffline] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [speechLang, setSpeechLang] = useState("hi-IN");
   const [reportStatus, setReportStatus] = useState<string | null>(null);
@@ -238,7 +239,7 @@ export default function CommuterTab() {
           setHourlyForecast(hm.heatmap[dayMap[new Date().getDay()]].map((s: number, i: number) => ({ hour: i + 5, crowd_score: s })));
         } catch { }
       }
-      try { const mi = await api.getModelInfo(); setFeatureImportances(mi.feature_importances); } catch { }
+      try { const mi = await api.getModelInfo(); setFeatureImportances(mi.feature_importances); setModelInfoOffline(Boolean(mi.offline)); } catch { }
       setTimeout(() => setPhase("done"), 600);
       if (res.prediction && res.location) speakText(`Crowd at ${res.location} is predicted to be ${res.prediction}.`);
     } catch (e) {
@@ -705,25 +706,10 @@ export default function CommuterTab() {
               </h1>
 
               <p className="ct-hero-sub">
-                Harness real-time signals from <strong>150+ locations</strong> across the MMR.
-                Our neural engine analyzes traffic, weather, and historical patterns to give you
-                perfect transit windows before you leave.
+                Predict crowd levels at locations across the MMR before you leave.
+                A Random Forest model uses time, place and context; weather, traffic and tide
+                are shown alongside, and social signals are simulated.
               </p>
-
-              <div className="ct-hero-stats">
-                <div className="ct-stat-item">
-                  <div className="ct-stat-val">1.2M+</div>
-                  <div className="ct-stat-lbl">Signals/Hour</div>
-                </div>
-                <div className="ct-stat-item">
-                  <div className="ct-stat-val">98.4%</div>
-                  <div className="ct-stat-lbl">AI Accuracy</div>
-                </div>
-                <div className="ct-stat-item">
-                  <div className="ct-stat-val">0.4s</div>
-                  <div className="ct-stat-lbl">Latency</div>
-                </div>
-              </div>
             </div>
 
             <div style={{ height: 1, background: "rgba(245,197,24,0.15)", width: "100%", marginTop: 64 }} />
@@ -1001,11 +987,17 @@ export default function CommuterTab() {
                           📍 {result.location}
                         </div>
                       )}
+                      {/* Only when TomTom (which drives the score adjustment) returned live data, not its simulated fallback. */}
+                      {Array.isArray((result.traffic as any)?.sources) && (result.traffic as any).sources.includes("TomTom Live") && (
+                        <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--muted)", marginTop: 4, letterSpacing: "0.1em" }}>
+                          includes live traffic adjustment
+                        </div>
+                      )}
                     </div>
 
                     {confPct !== null && (
                       <div style={{ textAlign: "right" }}>
-                        <div className="ct-mono-label" style={{ marginBottom: 6 }}>Model Confidence</div>
+                        <div className="ct-mono-label" style={{ marginBottom: 6 }}>Confidence (estimate)</div>
                         <div style={{ fontFamily: "var(--font-mono)", fontSize: 48, fontWeight: 700, color: "var(--text)", lineHeight: 1, letterSpacing: "-0.04em" }}>
                           {confPct}<span style={{ fontSize: 18, color: "var(--muted)" }}>%</span>
                         </div>
@@ -1028,7 +1020,7 @@ export default function CommuterTab() {
                         {result.reasons.map((r: string, i: number) => (
                           <div key={i} className="ct-reason-item">
                             <span style={{ color: meta.color, fontSize: 14, flexShrink: 0, marginTop: 1, fontWeight: 700 }}>›</span>
-                            <span style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text2)", lineHeight: 1.6 }}>{r}</span>
+                            <span style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--text2)", lineHeight: 1.6 }}><ParseMarkdown text={r} /></span>
                           </div>
                         ))}
                       </div>
@@ -1214,7 +1206,10 @@ export default function CommuterTab() {
                   background: "#080E0B", border: "1px solid rgba(0,229,160,0.15)",
                   boxShadow: "0 0 30px rgba(0,229,160,0.05)"
                 }}>
-                  <div className="ct-mono-label" style={{ marginBottom: 20, color: "#00E5A0", letterSpacing: "0.15em" }}>ML Model — Feature Importance</div>
+                  <div className="ct-mono-label" style={{ marginBottom: 20, color: "#00E5A0", letterSpacing: "0.15em" }}>
+                    ML Model — Feature Importance
+                    {modelInfoOffline && <span style={{ color: "rgba(255,255,255,0.45)" }}> · Offline / sample data</span>}
+                  </div>
                   <div>
                     {Object.entries(featureImportances).slice(0, 8).map(([feat, imp], fi) => {
                       const pct = Math.round(imp * 100);
@@ -1285,7 +1280,8 @@ function ParseMarkdown({ text }: { text: string }) {
             </strong>
           );
         }
-        return <span key={i}>{part}</span>;
+        // Drop stray, unpaired * / ** marks so raw markdown never reaches the user.
+        return <span key={i}>{part.replace(/\*+/g, "")}</span>;
       })}
     </>
   );

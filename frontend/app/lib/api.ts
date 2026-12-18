@@ -42,10 +42,12 @@ export interface CompareLocation {
 
 export interface CompareResponse {
   ranked_locations: CompareLocation[];
+  offline?: boolean;
 }
 
 export interface ModelInfoResponse {
   feature_importances: Record<string, number>;
+  offline?: boolean;
   [key: string]: any;
 }
 
@@ -60,6 +62,7 @@ export interface PulseResponse {
   total_zones?: number;
   hour?: number;
   day_type?: string;
+  offline?: boolean;
   [key: string]: any;
 }
 
@@ -194,6 +197,7 @@ export const api = {
       return await fetchJson<ModelInfoResponse>("/model-info");
     } catch {
       return {
+        offline: true, // built-in values; the UI shows an "Offline / sample data" label
         feature_importances: {
           hour: 0.64,
           area_type: 0.19,
@@ -214,7 +218,7 @@ export const api = {
     try {
       return await fetchJson<CompareResponse>(`/compare?hour=${hour}`);
     } catch {
-      return fallbackCompare(hour);
+      return { ...fallbackCompare(hour), offline: true }; // built-in sample scores, not the model
     }
   },
 
@@ -223,6 +227,7 @@ export const api = {
       return await fetchJson<PulseResponse>("/pulse");
     } catch {
       return {
+        offline: true, // built-in sample values, not the model
         pulse: 68,
         status: "Elevated Rush",
         color: "#F97316",

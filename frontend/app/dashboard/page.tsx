@@ -57,10 +57,11 @@ export default function DashboardPage() {
   const [criticalCount, setCriticalCount] = useState(0);
   const [liveTopZones, setLiveTopZones] = useState<{ location: string; score: number; type: string }[]>([]);
   const [pulseLoading, setPulseLoading] = useState(true);
+  const [pulseOffline, setPulseOffline] = useState(false);
 
   // Dynamic state replacing static arrays
   const [zonesData, setZonesData] = useState(ZONE_DATA_BASE.map(z => ({ ...z, avgCrowd: z.defaultCrowd })));
-  const [topCrowded, setTopCrowded] = useState<{ name: string; line: string; score: number; delta: string; trend: string; }[]>([]);
+  const [topCrowded, setTopCrowded] = useState<{ name: string; line: string; score: number; }[]>([]);
   const [hourlyScores, setHourlyScores] = useState<number[]>(Array(18).fill(30));
 
   // Low crowd spots configuration
@@ -95,6 +96,7 @@ export default function DashboardPage() {
         const d = await api.getPulse();
         if (d) {
           setPulse(d.pulse);
+          setPulseOffline(Boolean(d.offline));
           setPulseStatus(d.status);
           setPulseColor(d.color);
           setPulseAdvice(d.advice);
@@ -102,12 +104,10 @@ export default function DashboardPage() {
           setLiveTopZones(d.top_crowded || []);
 
           if (d.top_crowded) {
-            setTopCrowded(d.top_crowded.map((z: any, i: number) => ({
+            setTopCrowded(d.top_crowded.map((z: any) => ({
               name: z.location.split(" ")[0] || "Unknown",
               line: z.type.toUpperCase(),
               score: z.score,
-              delta: i % 2 === 0 ? "+2" : "-1",
-              trend: i % 2 === 0 ? "↑" : "↓",
             })));
 
             // Generate low crowd spots from zones with score below threshold
@@ -147,8 +147,7 @@ export default function DashboardPage() {
             const matched = locs.filter((l: any) => l.type === zb.typeFilter);
             if (matched.length > 0) {
               const avg = matched.reduce((sum: number, cur: any) => sum + cur.crowd_score, 0) / matched.length;
-              const jitter = (Math.abs(zb.zone.length * 7) % 15) - 7;
-              return { ...zb, avgCrowd: Math.max(0, Math.min(100, Math.round(avg + jitter))) };
+              return { ...zb, avgCrowd: Math.round(avg) };
             }
             return { ...zb, avgCrowd: zb.defaultCrowd };
           }));
@@ -195,7 +194,7 @@ export default function DashboardPage() {
       <nav style={{ position: "sticky", top: 0, zIndex: 100, height: 72, background: "#111", borderBottom: "1px solid #222", display: "flex", alignItems: "center", padding: "0 clamp(20px,5vw,64px)" }}>
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", flexShrink: 0 }}>
           <div style={{ width: 34, height: 34, background: "var(--color-accent)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <span style={{ fontFamily: "var(--font-display)", fontSize: 15, color: "#000", lineHeight: 1 }}>CS</span>
+            <span style={{ fontFamily: "var(--font-display)", fontSize: 15, color: "#000", lineHeight: 1 }}>FV</span>
           </div>
           <span style={{ fontFamily: "var(--font-display)", fontSize: 20, color: "#fff", letterSpacing: "0.02em" }}>
             FOREVIA<span style={{ color: "var(--color-accent)" }}> MUMBAI</span>
@@ -241,15 +240,15 @@ export default function DashboardPage() {
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
             <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#22C55E", display: "inline-block", animation: "live-pulse 1.4s ease-in-out infinite" }} />
             <span style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#22C55E" }}>
-              Live City Dashboard · Mumbai Transit Network
+              City Dashboard · Mumbai Crowd Predictions
             </span>
             <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 11, color: "#555" }}>{time} IST</span>
           </div>
           <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(36px,5vw,72px)", lineHeight: 0.93, letterSpacing: "0.01em", color: "#fff", margin: "0 0 8px" }}>
-            REAL-TIME <span style={{ color: "var(--color-accent)" }}>CROWD OVERVIEW</span>
+            PREDICTED <span style={{ color: "var(--color-accent)" }}>CROWD OVERVIEW</span>
           </h1>
           <p style={{ fontFamily: "var(--font-body)", fontSize: 14, color: "#666", maxWidth: 600 }}>
-            All transit modes monitored simultaneously — railways, metro, buses, auto zones. Crowd predictions refresh every 60 seconds.
+            Model predictions for railway, metro, bus and auto-zone locations. The pulse refreshes every 15 seconds and zone averages every 60 seconds.
           </p>
         </div>
       </div>
@@ -294,7 +293,7 @@ export default function DashboardPage() {
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
                 <span style={{ width: 8, height: 8, borderRadius: "50%", background: pulseColor, display: "inline-block", animation: "live-pulse 1.4s ease-in-out infinite" }} />
                 <span style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: pulseColor }}>MUMBAI PULSE — {pulseStatus}</span>
-                <span style={{ marginLeft: "auto", fontFamily: "var(--font-condensed)", fontSize: 9, color: pulseLoading ? "#666" : "#22C55E", letterSpacing: "0.1em" }}>{pulseLoading ? "LOADING..." : "● LIVE"}</span>
+                <span style={{ marginLeft: "auto", fontFamily: "var(--font-condensed)", fontSize: 9, color: pulseLoading ? "#666" : "#22C55E", letterSpacing: "0.1em" }}>{pulseLoading ? "LOADING..." : pulseOffline ? "● SAMPLE" : "● PREDICTED"}</span>
               </div>
               <div style={{ fontFamily: "var(--font-heading)", fontSize: "clamp(18px,3vw,32px)", fontWeight: 700, color: "#fff", lineHeight: 1.1, marginBottom: 8 }}>
                 TRANSIT NETWORK <span style={{ color: pulseColor }}>HEALTH SCORE</span>
@@ -406,7 +405,6 @@ export default function DashboardPage() {
                   </div>
                   <div style={{ textAlign: "right" }}>
                     <div style={{ fontFamily: "var(--font-heading)", fontSize: 16, fontWeight: 800, color: crowdColor(s.score) }}>{s.score}%</div>
-                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: s.trend === "↑" ? "#EF4444" : s.trend === "↓" ? "#22C55E" : "#666" }}>{s.trend} {s.delta}</div>
                   </div>
                 </div>
               ))}

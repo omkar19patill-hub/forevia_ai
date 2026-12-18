@@ -76,7 +76,7 @@ export default function LoginPage() {
               background: "var(--color-black)",
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
-              <span className="font-display" style={{ fontSize: 18, color: "var(--text-on-dark)", lineHeight: 1 }}>CS</span>
+              <span className="font-display" style={{ fontSize: 18, color: "var(--text-on-dark)", lineHeight: 1 }}>FV</span>
             </div>
             <span className="font-display" style={{ fontSize: 24, color: "var(--text-on-accent)", letterSpacing: "0.02em" }}>
               FOREVIA
@@ -121,7 +121,7 @@ export default function LoginPage() {
               width: 36, height: 36, background: "var(--color-accent)",
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
-              <span className="font-display" style={{ fontSize: 16, color: "var(--text-on-accent)", lineHeight: 1 }}>CS</span>
+              <span className="font-display" style={{ fontSize: 16, color: "var(--text-on-accent)", lineHeight: 1 }}>FV</span>
             </div>
             <span className="font-display" style={{ fontSize: 20, color: "var(--text-on-dark)", letterSpacing: "0.02em" }}>
               FOREVIA<span style={{ color: "var(--color-accent)" }}> MUMBAI</span>

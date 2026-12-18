@@ -21,15 +21,20 @@ export default function CommuterPage() {
   const [tickerKey, setTickerKey] = useState(0);
   const [time, setTime] = useState("");
   const [tickerAlerts, setTickerAlerts] = useState<string[]>(TICKER_ALERTS_FALLBACK);
+  // True while the hardcoded fallback list is shown.
+  const [tickerIsSample, setTickerIsSample] = useState(true);
 
   useEffect(() => {
     if (isLoading) return;
 
     const fetchData = async () => {
       try {
-        const { data: alerts } = await supabase.from('ticker_alerts').select('message');
-        if (alerts && alerts.length > 0) {
+        const { data: alerts, error } = await supabase.from('ticker_alerts').select('message');
+        if (error) {
+          console.warn('ticker_alerts query failed, showing sample data', error);
+        } else if (alerts && alerts.length > 0) {
           setTickerAlerts(alerts.map((a: any) => a.message));
+          setTickerIsSample(false);
         }
       } catch (err) {
         console.warn('Failed to fetch from supabase', err);
@@ -163,7 +168,7 @@ export default function CommuterPage() {
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <div style={{ width: 8, height: 8, background: "var(--color-accent)" }} className="animate-live" />
-            <span className="label-overline" style={{ color: "var(--color-accent)" }}>LIVE</span>
+            <span className="label-overline" style={{ color: "var(--color-accent)" }}>{tickerIsSample ? "Sample data" : "LIVE"}</span>
           </div>
           
           <div style={{ width: 2, height: 16, background: "var(--border-on-dark)" }} />

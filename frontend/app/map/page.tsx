@@ -56,6 +56,7 @@ export default function MumbaiMapPage() {
   const [error, setError] = useState<string | null>(null);
   const [time, setTime] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
+  const [isSample, setIsSample] = useState(false);
 
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "";
 
@@ -81,6 +82,7 @@ export default function MumbaiMapPage() {
           name: d.location, lat: d.lat, lng: d.lng, type: d.type, crowd_score: d.crowd_score
         }));
       setLocations(pts);
+      setIsSample(Boolean(json.offline));
       setLastUpdated(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }));
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -110,10 +112,10 @@ export default function MumbaiMapPage() {
       <nav style={{ height: 52, background: "#080C15", borderBottom: "0.5px solid #2A3352", display: "flex", alignItems: "center", padding: "0 20px", gap: 14, flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ width: 28, height: 28, background: "#F97316", borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 0 12px rgba(249,115,22,0.4)" }}>
-            <span style={{ fontFamily: "'Chakra Petch', sans-serif", fontSize: 9, fontWeight: 900, color: "#0B0F1A" }}>CS</span>
+            <span style={{ fontFamily: "'Chakra Petch', sans-serif", fontSize: 9, fontWeight: 900, color: "#0B0F1A" }}>FV</span>
           </div>
           <span style={{ fontFamily: "'Chakra Petch', sans-serif", fontSize: 15, fontWeight: 700 }}>
-            FOREVIA <span style={{ color: "#F97316" }}>Live Map</span>
+            FOREVIA <span style={{ color: "#F97316" }}>Crowd Map</span>
           </span>
         </div>
 
@@ -121,7 +123,7 @@ export default function MumbaiMapPage() {
         <div style={{ display: "flex", alignItems: "center", gap: 6, background: loading ? "rgba(249,115,22,0.08)" : "rgba(34,197,94,0.08)", border: `0.5px solid ${loading ? "rgba(249,115,22,0.3)" : "rgba(34,197,94,0.3)"}`, borderRadius: 20, padding: "4px 12px" }}>
           <div style={{ width: 6, height: 6, borderRadius: "50%", background: loading ? "#F97316" : "#22C55E", animation: "live-pulse 1.4s ease-in-out infinite" }} />
           <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", color: loading ? "#F97316" : "#22C55E" }}>
-            {loading ? "FETCHING DATA..." : `LIVE · ${locations.length} ZONES · ${lastUpdated}`}
+            {loading ? "FETCHING DATA..." : `${isSample ? "SAMPLE" : "PREDICTED"} · ${locations.length} ZONES · ${lastUpdated}`}
           </span>
         </div>
 
