@@ -113,7 +113,7 @@ export default function MumbaiMapPage() {
             <span style={{ fontFamily: "'Chakra Petch', sans-serif", fontSize: 9, fontWeight: 900, color: "#0B0F1A" }}>FV</span>
           </div>
           <span style={{ fontFamily: "'Chakra Petch', sans-serif", fontSize: 15, fontWeight: 700 }}>
-            FOREVIA <span style={{ color: "#F97316" }}>Live Map</span>
+            FOREVIA <span style={{ color: "#F97316" }}>Crowd Map</span>
           </span>
         </div>
 

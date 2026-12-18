@@ -246,7 +246,7 @@ export default function DashboardPage() {
             <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 11, color: "#555" }}>{time} IST</span>
           </div>
           <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(36px,5vw,72px)", lineHeight: 0.93, letterSpacing: "0.01em", color: "#fff", margin: "0 0 8px" }}>
-            REAL-TIME <span style={{ color: "var(--color-accent)" }}>CROWD OVERVIEW</span>
+            PREDICTED <span style={{ color: "var(--color-accent)" }}>CROWD OVERVIEW</span>
           </h1>
           <p style={{ fontFamily: "var(--font-body)", fontSize: 14, color: "#666", maxWidth: 600 }}>
             All transit modes monitored simultaneously — railways, metro, buses, auto zones. Crowd predictions refresh every 60 seconds.

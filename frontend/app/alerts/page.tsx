@@ -232,7 +232,7 @@ export default function AlertsPage() {
             CROWD <span style={{ color: "var(--color-accent)" }}>ALERTS</span>
           </h1>
           <p style={{ fontFamily: "var(--font-body)", fontSize: 14, color: "#666", maxWidth: 600 }}>
-            Real-time crowd surge notifications across all Mumbai transit modes — railways, metro, buses, ferries. Critical alerts trigger AI route advisory.
+            Crowd alerts generated from the model&apos;s predictions for the current hour at Mumbai locations — stations, metro, bus stops and other places.
           </p>
         </div>
       </div>

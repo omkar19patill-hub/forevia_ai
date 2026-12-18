@@ -538,15 +538,15 @@ export default function Home() {
             <ServiceCard
               variant="filled-dark"
               icon={<TrafficIcon size={40} />}
-              title="Traffic & Transit Analysis"
-              body="Western Express Highway congestion, local train delays, metro load data — correlated with crowd density at intersections."
+              title="Traffic Context"
+              body="Road congestion from TomTom and Google Maps is shown beside the prediction for the place you ask about. It is not one of the model's features; in chat answers it can nudge the score."
             />
             {/* Card 3 — Filled Accent */}
             <ServiceCard
               variant="filled-accent"
               icon={<AgentIcon size={40} />}
               title="AI Agent Intelligence"
-              body="LangGraph-powered multi-agent system processing 1,200+ signals per second to predict crowd surges 30 minutes ahead."
+              body="A LangGraph agent reads your question, runs the Random Forest model for that place and hour, and explains the result in plain words."
             />
           </div>
         </div>

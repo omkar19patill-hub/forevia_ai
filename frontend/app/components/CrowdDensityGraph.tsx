@@ -415,8 +415,8 @@ export default function CrowdDensityGraph({
         }}
       >
         <span style={{ color: "#22C55E" }}>●</span>
-        Values are AI-predicted crowd density scores (0-100%) based on real-time
-        signals including weather, traffic, events, and historical patterns.
+        Values are model-predicted crowd scores (0-100%) based on time, place and
+        context features; weather is a minor input.
       </div>
     </div>
   );

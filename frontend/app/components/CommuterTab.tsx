@@ -706,25 +706,10 @@ export default function CommuterTab() {
               </h1>
 
               <p className="ct-hero-sub">
-                Harness real-time signals from <strong>150+ locations</strong> across the MMR.
-                Our neural engine analyzes traffic, weather, and historical patterns to give you
-                perfect transit windows before you leave.
+                Predict crowd levels at locations across the MMR before you leave.
+                A Random Forest model uses time, place and context; weather, traffic and tide
+                are shown alongside, and social signals are simulated.
               </p>
-
-              <div className="ct-hero-stats">
-                <div className="ct-stat-item">
-                  <div className="ct-stat-val">1.2M+</div>
-                  <div className="ct-stat-lbl">Signals/Hour</div>
-                </div>
-                <div className="ct-stat-item">
-                  <div className="ct-stat-val">98.4%</div>
-                  <div className="ct-stat-lbl">AI Accuracy</div>
-                </div>
-                <div className="ct-stat-item">
-                  <div className="ct-stat-val">0.4s</div>
-                  <div className="ct-stat-lbl">Latency</div>
-                </div>
-              </div>
             </div>
 
             <div style={{ height: 1, background: "rgba(245,197,24,0.15)", width: "100%", marginTop: 64 }} />
@@ -1002,7 +987,8 @@ export default function CommuterTab() {
                           📍 {result.location}
                         </div>
                       )}
-                      {result.traffic && typeof result.traffic === "object" && (
+                      {/* Only when TomTom (which drives the score adjustment) returned live data, not its simulated fallback. */}
+                      {Array.isArray((result.traffic as any)?.sources) && (result.traffic as any).sources.includes("TomTom Live") && (
                         <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--muted)", marginTop: 4, letterSpacing: "0.1em" }}>
                           includes live traffic adjustment
                         </div>
