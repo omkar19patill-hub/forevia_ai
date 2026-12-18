@@ -53,7 +53,7 @@ def parse_query_node(state: AgentState):
 
     parser = JsonOutputParser()
     prompt = ChatPromptTemplate.from_template(
-        "You are the CrowdSense Mumbai Transit Analysis Agent.\n"
+        "You are the ForeVia AI Mumbai Transit Analysis Agent.\n"
         "Extract the specific station or place name and user intent from the query.\n"
         "Query: {query}\n"
         "Instructions:\n"

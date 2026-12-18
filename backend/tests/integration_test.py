@@ -8,7 +8,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from agents.langgraph_flow import run_agent
 
 def test_integration():
-    print("=== CrowdSense Mumbai Integration Test ===")
+    print("=== ForeVia AI Integration Test ===")
     
     test_queries = [
         "What is the crowd level at Juhu Beach right now?",

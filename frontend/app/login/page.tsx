@@ -102,7 +102,7 @@ export default function LoginPage() {
         {/* Bottom tag */}
         <div style={{ position: "relative", zIndex: 2 }}>
           <span className="meta-text" style={{ color: "var(--color-black)", opacity: 0.5 }}>
-            Hack4Innovation 2026 · Team ForeVia
+            Team ForeVia
           </span>
         </div>
       </div>

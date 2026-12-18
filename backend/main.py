@@ -41,14 +41,9 @@ async def lifespan(app: FastAPI):
 
 # B2B Monetization Structure (OpenAPI Schema)
 app = FastAPI(
-    title="CrowdSense Urban Intelligence API",
+    title="ForeVia AI API",
     description="Enterprise-grade ambient AI predicting transit crowd surges in Mumbai using live spatial-temporal data.",
     version="1.0.0",
-    terms_of_service="http://crowdsense.ai/terms",
-    contact={
-        "name": "Team Technexis",
-        "url": "http://crowdsense.ai/support",
-    },
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     lifespan=lifespan,

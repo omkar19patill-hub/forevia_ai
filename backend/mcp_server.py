@@ -27,7 +27,7 @@ from tools.x_tool import get_x_signals
 from tools.mumbai_context import MUMBAI_LOCATIONS
 
 # Initialize FastMCP Server
-mcp = FastMCP("CrowdSense Mumbai")
+mcp = FastMCP("ForeVia AI")
 
 @mcp.tool()
 def fetch_weather(city: str = "Mumbai") -> dict:

@@ -6,7 +6,7 @@ import { config as loadEnv } from "dotenv";
 
 const projectDir = path.dirname(fileURLToPath(import.meta.url));
 
-// Single source of truth: `CrowdSense-AI/.env`
+// Single source of truth: the repo root `.env`
 const envLocations = [
   path.join(projectDir, "..", ".env"),
   path.join(projectDir, ".env"),

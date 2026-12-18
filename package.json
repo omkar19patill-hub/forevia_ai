@@ -1,8 +1,8 @@
 {
-  "name": "crowdsense-ai",
+  "name": "forevia-ai",
   "version": "1.0.0",
   "private": true,
-  "description": "ForeVia / CrowdSense AI - Mumbai Multi-Modal Transit Intelligence",
+  "description": "ForeVia AI - Mumbai Multi-Modal Transit Intelligence",
   "scripts": {
     "dev": "concurrently -k -n \"BACKEND,FRONTEND\" -c \"cyan.bold,magenta.bold\" \"python backend/main.py\" \"npm run dev --prefix frontend\"",
     "start": "concurrently -k -n \"BACKEND,FRONTEND\" -c \"cyan.bold,magenta.bold\" \"python backend/main.py\" \"npm run dev --prefix frontend\"",
