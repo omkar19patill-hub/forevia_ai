@@ -811,7 +811,7 @@ export default function Home() {
                 margin: "0 0 var(--space-8)",
                 animationDelay: "80ms",
               }}>
-                ForeVia is an AI-powered urban intelligence platform built by Team ForeVia. We combine computer vision, multi-signal analysis, and agentic AI to help Mumbai&apos;s daily commuters navigate the city safely and efficiently.
+                ForeVia is a crowd prediction app built by Team ForeVia. A Random Forest model predicts crowd levels from time, place and context, and an AI agent explains the result in plain words to help Mumbai&apos;s daily commuters plan their trips.
               </p>
               <div className="fade-up" style={{ display: "flex", gap: 12, animationDelay: "160ms", flexWrap: "wrap" }}>
                 {!authLoading && isLogged ? (

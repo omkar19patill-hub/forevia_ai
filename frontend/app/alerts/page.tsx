@@ -65,6 +65,10 @@ export default function AlertsPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userReport, setUserReport] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [reportSaved, setReportSaved] = useState(false);
+  // Number of locations /compare returned (null until the first fetch); sample when the fallback was used.
+  const [zoneCount, setZoneCount] = useState<number | null>(null);
+  const [zonesSample, setZonesSample] = useState(false);
 
   useEffect(() => {
     const tick = () => {
@@ -83,6 +87,8 @@ export default function AlertsPage() {
         const hour = new Date().getHours();
         const data = await api.getCompare(hour);
         const locations = data.ranked_locations || [];
+        setZoneCount(locations.length);
+        setZonesSample(Boolean(data.offline));
         
         let idCounter = 1;
         const newAlerts: Alert[] = [];
@@ -172,15 +178,20 @@ export default function AlertsPage() {
 
   const filtered = filter === "all" ? alerts : alerts.filter(a => a.severity === filter);
   const activeCritical = alerts.filter(a => a.severity === "critical" && a.active).length;
+  const criticalIsSample = alerts.some(a => a.severity === "critical" && a.active && !a.source);
 
   const handleReport = async () => {
     if (!userReport) return;
+    let saved = false;
     try {
       const aiData = await api.postReportAI(userReport);
       if (aiData && aiData.status === "success") {
-        await supabase.from("crowd_alerts").insert([aiData.data]);
+        // The crowd_alerts table is not in supabase_setup.sql, so this normally fails; report it honestly.
+        const { error } = await supabase.from("crowd_alerts").insert([aiData.data]);
+        saved = !error;
       }
     } catch { /* ignore */ }
+    setReportSaved(saved);
     setSubmitted(true);
     setTimeout(() => setSubmitted(false), 3000);
     setUserReport("");
@@ -225,7 +236,7 @@ export default function AlertsPage() {
         <div style={{ background: "rgba(239,68,68,0.12)", borderBottom: "1px solid #7f1d1d", padding: "12px clamp(20px,5vw,64px)", display: "flex", alignItems: "center", gap: 12 }}>
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#EF4444", display: "inline-block", animation: "live-pulse 1.4s ease-in-out infinite" }} />
           <span style={{ fontFamily: "var(--font-condensed)", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "#EF4444" }}>
-            {activeCritical} CRITICAL ALERT{activeCritical > 1 ? "S" : ""} ACTIVE — Avoid CSMT &amp; Dadar during peak hours
+            {activeCritical} CRITICAL ALERT{activeCritical > 1 ? "S" : ""} {criticalIsSample ? "— SAMPLE DATA" : "PREDICTED FOR THIS HOUR"}
           </span>
           <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 10, color: "#666" }}>{time} IST</span>
         </div>
@@ -349,7 +360,7 @@ export default function AlertsPage() {
             {/* Report Crowd */}
             <div className="glass-panel" style={{ padding: "24px" }}>
               <div style={{ fontFamily: "var(--font-condensed)", fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#888", marginBottom: 6 }}>— Report Crowd</div>
-              <div style={{ fontFamily: "var(--font-heading)", fontSize: 18, fontWeight: 700, color: "#fff", marginBottom: 20 }}>Submit Live Ground Truth</div>
+              <div style={{ fontFamily: "var(--font-heading)", fontSize: 18, fontWeight: 700, color: "#fff", marginBottom: 20 }}>Report What You See</div>
               <textarea
                 value={userReport}
                 onChange={e => setUserReport(e.target.value)}
@@ -359,8 +370,8 @@ export default function AlertsPage() {
                 onBlur={e => (e.target.style.borderColor = "rgba(255,255,255,0.1)")}
               />
               {submitted ? (
-                <div style={{ padding: "14px 16px", background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.3)", borderRadius: 8, fontFamily: "var(--font-condensed)", fontSize: 13, color: "#22C55E", letterSpacing: "0.08em", textAlign: "center", fontWeight: 700 }}>
-                  ✓ Report analyzed & submitted
+                <div style={{ padding: "14px 16px", background: reportSaved ? "rgba(34,197,94,0.15)" : "rgba(253,224,71,0.1)", border: `1px solid ${reportSaved ? "rgba(34,197,94,0.3)" : "rgba(253,224,71,0.3)"}`, borderRadius: 8, fontFamily: "var(--font-condensed)", fontSize: 13, color: reportSaved ? "#22C55E" : "#FDE047", letterSpacing: "0.08em", textAlign: "center", fontWeight: 700 }}>
+                  {reportSaved ? "✓ Report saved" : "Report analyzed but not saved (reports table not set up)"}
                 </div>
               ) : (
                 <button onClick={handleReport} disabled={!userReport} style={{ width: "100%", padding: "14px", background: userReport ? "var(--color-accent)" : "rgba(255,255,255,0.05)", border: "none", borderRadius: 8, color: userReport ? "#000" : "#666", fontFamily: "var(--font-condensed)", fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", cursor: userReport ? "pointer" : "not-allowed", transition: "all 0.2s" }}>
@@ -373,11 +384,9 @@ export default function AlertsPage() {
             <div className="glass-panel" style={{ padding: "24px" }}>
               <div style={{ fontFamily: "var(--font-condensed)", fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#888", marginBottom: 16 }}>— System Status</div>
               {[
-                { label: "AI Agent", value: "Running", color: "#22C55E" },
                 { label: "Alert Engine", value: "Active", color: "#22C55E" },
                 { label: "Data Feed", value: "Model predictions · polled every 10s", color: "#60A5FA" },
-                { label: "HITL Reports", value: "3 pending review", color: "#FDE047" },
-                { label: "Zones Monitored", value: "47 / 47", color: "#ccc" },
+                { label: "Zones Scored", value: zoneCount === null ? "—" : `${zoneCount}${zonesSample ? " (sample)" : ""}`, color: "#ccc" },
               ].map(s => (
                 <div key={s.label} style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
                   <span style={{ fontFamily: "var(--font-condensed)", fontSize: 12, color: "#aaa", letterSpacing: "0.06em" }}>{s.label}</span>

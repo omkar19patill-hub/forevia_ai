@@ -61,7 +61,7 @@ export default function DashboardPage() {
 
   // Dynamic state replacing static arrays
   const [zonesData, setZonesData] = useState(ZONE_DATA_BASE.map(z => ({ ...z, avgCrowd: z.defaultCrowd })));
-  const [topCrowded, setTopCrowded] = useState<{ name: string; line: string; score: number; delta: string; trend: string; }[]>([]);
+  const [topCrowded, setTopCrowded] = useState<{ name: string; line: string; score: number; }[]>([]);
   const [hourlyScores, setHourlyScores] = useState<number[]>(Array(18).fill(30));
 
   // Low crowd spots configuration
@@ -104,12 +104,10 @@ export default function DashboardPage() {
           setLiveTopZones(d.top_crowded || []);
 
           if (d.top_crowded) {
-            setTopCrowded(d.top_crowded.map((z: any, i: number) => ({
+            setTopCrowded(d.top_crowded.map((z: any) => ({
               name: z.location.split(" ")[0] || "Unknown",
               line: z.type.toUpperCase(),
               score: z.score,
-              delta: i % 2 === 0 ? "+2" : "-1",
-              trend: i % 2 === 0 ? "↑" : "↓",
             })));
 
             // Generate low crowd spots from zones with score below threshold
@@ -149,8 +147,7 @@ export default function DashboardPage() {
             const matched = locs.filter((l: any) => l.type === zb.typeFilter);
             if (matched.length > 0) {
               const avg = matched.reduce((sum: number, cur: any) => sum + cur.crowd_score, 0) / matched.length;
-              const jitter = (Math.abs(zb.zone.length * 7) % 15) - 7;
-              return { ...zb, avgCrowd: Math.max(0, Math.min(100, Math.round(avg + jitter))) };
+              return { ...zb, avgCrowd: Math.round(avg) };
             }
             return { ...zb, avgCrowd: zb.defaultCrowd };
           }));
@@ -408,7 +405,6 @@ export default function DashboardPage() {
                   </div>
                   <div style={{ textAlign: "right" }}>
                     <div style={{ fontFamily: "var(--font-heading)", fontSize: 16, fontWeight: 800, color: crowdColor(s.score) }}>{s.score}%</div>
-                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: s.trend === "↑" ? "#EF4444" : s.trend === "↓" ? "#22C55E" : "#666" }}>{s.trend} {s.delta}</div>
                   </div>
                 </div>
               ))}
