@@ -46,6 +46,7 @@ export interface CompareResponse {
 
 export interface ModelInfoResponse {
   feature_importances: Record<string, number>;
+  offline?: boolean;
   [key: string]: any;
 }
 
@@ -194,6 +195,7 @@ export const api = {
       return await fetchJson<ModelInfoResponse>("/model-info");
     } catch {
       return {
+        offline: true, // built-in values; the UI shows an "Offline / sample data" label
         feature_importances: {
           hour: 0.64,
           area_type: 0.19,

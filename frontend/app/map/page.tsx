@@ -110,7 +110,7 @@ export default function MumbaiMapPage() {
       <nav style={{ height: 52, background: "#080C15", borderBottom: "0.5px solid #2A3352", display: "flex", alignItems: "center", padding: "0 20px", gap: 14, flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ width: 28, height: 28, background: "#F97316", borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 0 12px rgba(249,115,22,0.4)" }}>
-            <span style={{ fontFamily: "'Chakra Petch', sans-serif", fontSize: 9, fontWeight: 900, color: "#0B0F1A" }}>CS</span>
+            <span style={{ fontFamily: "'Chakra Petch', sans-serif", fontSize: 9, fontWeight: 900, color: "#0B0F1A" }}>FV</span>
           </div>
           <span style={{ fontFamily: "'Chakra Petch', sans-serif", fontSize: 15, fontWeight: 700 }}>
             FOREVIA <span style={{ color: "#F97316" }}>Live Map</span>

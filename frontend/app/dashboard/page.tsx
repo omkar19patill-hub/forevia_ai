@@ -195,7 +195,7 @@ export default function DashboardPage() {
       <nav style={{ position: "sticky", top: 0, zIndex: 100, height: 72, background: "#111", borderBottom: "1px solid #222", display: "flex", alignItems: "center", padding: "0 clamp(20px,5vw,64px)" }}>
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", flexShrink: 0 }}>
           <div style={{ width: 34, height: 34, background: "var(--color-accent)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <span style={{ fontFamily: "var(--font-display)", fontSize: 15, color: "#000", lineHeight: 1 }}>CS</span>
+            <span style={{ fontFamily: "var(--font-display)", fontSize: 15, color: "#000", lineHeight: 1 }}>FV</span>
           </div>
           <span style={{ fontFamily: "var(--font-display)", fontSize: 20, color: "#fff", letterSpacing: "0.02em" }}>
             FOREVIA<span style={{ color: "var(--color-accent)" }}> MUMBAI</span>

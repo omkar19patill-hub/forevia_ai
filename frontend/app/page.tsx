@@ -72,6 +72,10 @@ export default function Home() {
   const [tickerAlerts, setTickerAlerts] = useState<string[]>(TICKER_ALERTS_FALLBACK);
   const [liveStations, setLiveStations] = useState<any[]>(LIVE_STATIONS_FALLBACK);
   const [featureBars, setFeatureBars] = useState<any[]>(FEATURE_BARS_FALLBACK);
+  // True while the hardcoded fallback lists / built-in model info are shown.
+  const [tickerIsSample, setTickerIsSample] = useState(true);
+  const [stationsIsSample, setStationsIsSample] = useState(true);
+  const [modelInfoOffline, setModelInfoOffline] = useState(false);
 
   /* Stats counter animation */
   const statsRef = useRef<HTMLDivElement>(null);
@@ -103,6 +107,7 @@ export default function Home() {
     const fetchFeatures = async () => {
       try {
         const res = await api.getModelInfo();
+        setModelInfoOffline(Boolean(res?.offline));
         if (res && res.feature_importances) {
           const bars = Object.entries(res.feature_importances)
             .map(([k, v]) => ({ label: k, pct: Math.round((v as number) * 100) }))
@@ -118,13 +123,19 @@ export default function Home() {
 
     const fetchData = async () => {
       try {
-        const { data: alerts } = await supabase.from('ticker_alerts').select('message');
-        if (alerts && alerts.length > 0) {
+        const { data: alerts, error: alertsError } = await supabase.from('ticker_alerts').select('message');
+        if (alertsError) {
+          console.warn('ticker_alerts query failed, showing sample data', alertsError);
+        } else if (alerts && alerts.length > 0) {
           setTickerAlerts(alerts.map((a: any) => a.message));
+          setTickerIsSample(false);
         }
-        const { data: stations } = await supabase.from('live_stations').select('*').order('id', { ascending: false }).limit(5);
-        if (stations && stations.length > 0) {
+        const { data: stations, error: stationsError } = await supabase.from('live_stations').select('*').order('id', { ascending: false }).limit(5);
+        if (stationsError) {
+          console.warn('live_stations query failed, showing sample data', stationsError);
+        } else if (stations && stations.length > 0) {
           setLiveStations(stations);
+          setStationsIsSample(false);
         }
       } catch (err) {
         console.warn('Failed to fetch from supabase', err);
@@ -188,7 +199,7 @@ export default function Home() {
             background: "var(--color-accent)",
             display: "flex", alignItems: "center", justifyContent: "center",
           }}>
-            <span className="font-display" style={{ fontSize: 16, color: "var(--text-on-accent)", lineHeight: 1 }}>CS</span>
+            <span className="font-display" style={{ fontSize: 16, color: "var(--text-on-accent)", lineHeight: 1 }}>FV</span>
           </div>
           <span className="font-display" style={{ fontSize: 22, color: "var(--text-on-dark)", letterSpacing: "0.02em" }}>
             FOREVIA<span style={{ color: "var(--color-accent)" }}> MUMBAI</span>
@@ -374,7 +385,7 @@ export default function Home() {
             }}>
               <span className="animate-live" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--crowd-low)", display: "inline-block" }} />
               <span className="label-caps" style={{ color: "var(--crowd-low)", fontSize: 10 }}>
-                Live Crowd Intelligence · Mumbai City
+                AI Crowd Prediction · Mumbai City
               </span>
             </div>
 
@@ -404,7 +415,7 @@ export default function Home() {
               margin: "0 0 40px",
               animationDelay: "260ms",
             }}>
-              Real-time AI crowd sensing for Mumbai&apos;s 14 million daily commuters — combining tidal data, weather signals, and social feeds.
+              AI crowd prediction for Mumbai&apos;s 14 million daily commuters — based on time, place and context, with traffic and tide shown alongside.
             </p>
 
             {/* CTA Group */}
@@ -470,7 +481,7 @@ export default function Home() {
             display: "flex", alignItems: "center",
           }}>
             <span className="btn-text" style={{ color: "var(--text-on-accent)", fontSize: 11 }}>
-              LIVE
+              {tickerIsSample ? "Sample data" : "LIVE"}
             </span>
           </div>
           <div style={{ flex: 1, overflow: "hidden", padding: "0 20px" }}>
@@ -521,7 +532,7 @@ export default function Home() {
               variant="outlined"
               icon={<WeatherIcon size={40} />}
               title="Weather & Tide Signals"
-              body="Monsoon rainfall, humidity, temperature, and Arabian Sea tidal patterns — all feeding the prediction model in real-time."
+              body="Weather is one minor input among the model's 10 features. Rainfall, humidity, temperature and Arabian Sea tides are shown as context beside the prediction; social signals are simulated."
             />
             {/* Card 2 — Filled Dark */}
             <ServiceCard
@@ -550,7 +561,7 @@ export default function Home() {
         padding: "var(--section-padding-y) var(--container-padding)",
       }}>
         <div style={{ maxWidth: "var(--container-max)", margin: "0 auto" }}>
-          <div className="section-label section-label--on-dark fade-up">LIVE DATA</div>
+          <div className="section-label section-label--on-dark fade-up">{stationsIsSample ? "SAMPLE DATA" : "LIVE DATA"}</div>
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 16, marginBottom: "var(--space-8)" }}>
             <h2 className="display-xl fade-up" style={{
               color: "var(--text-on-dark)",
@@ -558,11 +569,11 @@ export default function Home() {
               margin: 0,
               animationDelay: "80ms",
             }}>
-              Live Station<br />Feed
+              {stationsIsSample ? <>Station Feed<br />(sample)</> : <>Live Station<br />Feed</>}
             </h2>
             <div className="fade-up" style={{ display: "flex", alignItems: "center", gap: 8, animationDelay: "160ms" }}>
               <span className="animate-live" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--crowd-low)", display: "inline-block" }} />
-              <span className="label-caps" style={{ color: "var(--crowd-low)" }}>Updated now</span>
+              <span className="label-caps" style={{ color: "var(--crowd-low)" }}>{stationsIsSample ? "Sample data" : "Updated now"}</span>
             </div>
           </div>
 
@@ -721,6 +732,11 @@ export default function Home() {
           }}>
             Feature<br />Weights
           </h2>
+          {modelInfoOffline && (
+            <div className="label-caps" style={{ color: "var(--neutral-400)", marginBottom: "var(--space-8)" }}>
+              Offline / sample data
+            </div>
+          )}
 
           <div className="divider-rule divider-rule--dark" style={{ marginBottom: "var(--space-8)" }} />
 

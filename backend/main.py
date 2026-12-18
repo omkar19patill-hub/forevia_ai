@@ -21,13 +21,7 @@ from contextlib import asynccontextmanager
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print(f"[{datetime.now().isoformat()}] Pre-warming models...")
-    try:
-        from agents.langgraph_flow import run_agent
-        run_agent("pre-warm cold start dummy query")
-        print("Langchain/LLM agent pre-warmed.")
-    except Exception as e:
-        print(f"Agent pre-warm failed: {e}")
-        
+    # Agent pre-warm removed: a dummy run_agent() call made real weather/traffic/LLM API calls on every startup.
     try:
         from api.routes import crowd_model
         if crowd_model:
@@ -42,7 +36,7 @@ async def lifespan(app: FastAPI):
 # B2B Monetization Structure (OpenAPI Schema)
 app = FastAPI(
     title="ForeVia AI API",
-    description="Enterprise-grade ambient AI predicting transit crowd surges in Mumbai using live spatial-temporal data.",
+    description="Predicts crowd levels at Mumbai locations with a Random Forest model trained on simulated data (time, place and context features). Weather, traffic and tide are fetched as context.",
     version="1.0.0",
     docs_url="/api/docs",
     redoc_url="/api/redoc",
