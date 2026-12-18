@@ -869,9 +869,7 @@ export default function Home() {
             <div>
               <div className="label-caps" style={{ color: "var(--neutral-400)", marginBottom: 16 }}>Contact</div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <span className="meta-text" style={{ color: "var(--neutral-500)" }}>team@technexis.in</span>
                 <span className="meta-text" style={{ color: "var(--neutral-500)" }}>Mumbai, Maharashtra</span>
-                <span className="meta-text" style={{ color: "var(--neutral-500)" }}>Hack4Innovation 2026</span>
               </div>
             </div>
           </div>

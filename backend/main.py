@@ -44,9 +44,6 @@ app = FastAPI(
     title="ForeVia AI API",
     description="Enterprise-grade ambient AI predicting transit crowd surges in Mumbai using live spatial-temporal data.",
     version="1.0.0",
-    contact={
-        "name": "Team Technexis",
-    },
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     lifespan=lifespan,

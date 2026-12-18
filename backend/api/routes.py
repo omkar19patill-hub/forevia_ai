@@ -359,8 +359,8 @@ def get_api_key(api_key_header: str = Security(api_key_header)):
     if not enforce:
         return api_key_header or "authorized"
 
-    expected = os.getenv("ENTERPRISE_API_KEY", "CROWDSENSE_ENTERPRISE_KEY_2026")
-    if api_key_header in [expected, "CROWDSENSE_ENTERPRISE_KEY_2026"]:
+    expected = os.getenv("ENTERPRISE_API_KEY", "FOREVIA_ENTERPRISE_KEY_2026")
+    if api_key_header in [expected, "FOREVIA_ENTERPRISE_KEY_2026"]:
         return api_key_header
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,

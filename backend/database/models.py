@@ -4,7 +4,7 @@ from sqlalchemy.orm import sessionmaker
 import datetime
 import os
 
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crowdsense_telemetry.db")
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "forevia_telemetry.db")
 engine = create_engine(f"sqlite:///{DB_PATH}", connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()

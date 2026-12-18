@@ -7,7 +7,7 @@ so the ML feature vector can be built for completely unknown locations.
 import requests
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
-HEADERS = {"User-Agent": "CrowdSense-Mumbai/1.0 (crowdsense-mumbai.app)"}
+HEADERS = {"User-Agent": "ForeVia-AI/1.0 (https://github.com/omkar19patill-hub/forevia_ai)"}
 
 # OSM category → our internal area_type mapping
 OSM_TO_AREA_TYPE = {

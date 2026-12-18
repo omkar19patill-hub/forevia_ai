@@ -67,8 +67,8 @@ def detect_llm_config():
             "model": os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.1-8b-instruct"),
             "headers": {
                 "Authorization": f"Bearer {openrouter_key}",
-                "HTTP-Referer": "https://crowdsense-mumbai.app",
-                "X-Title": "CrowdSense Mumbai Agent"
+                "HTTP-Referer": "https://github.com/omkar19patill-hub/forevia_ai",
+                "X-Title": "ForeVia AI"
             }
         }
     elif groq_key:
