@@ -113,6 +113,14 @@ def location_profile(name: str, loc_type: str, lat: float, lon: float):
     return zone, DEFAULT_CATEGORY[area_type], area_type
 
 
+def crowd_label(score: float) -> str:
+    """The one place that turns a 0-100 crowd score into a label (frontend mirrors it in lib/crowdLevel.ts)."""
+    if score < 30: return "Low"
+    if score < 55: return "Moderate"
+    if score < 80: return "High"
+    return "Very High"
+
+
 def predict_crowd(state: dict, location_metadata: dict = None, day_name: str | None = None):
     """
     Predicts crowd score using the trained Random Forest model.
@@ -220,11 +228,7 @@ def predict_crowd(state: dict, location_metadata: dict = None, day_name: str | N
         # Bound the score
         score = max(0.0, min(100.0, score))
 
-        # Map augmented score to label
-        if score < 30: label = "Low"
-        elif score < 55: label = "Moderate"
-        elif score < 80: label = "High"
-        else: label = "Very High"
+        label = crowd_label(score)
 
         confidence = _confidence_from_ml(score, tree_std, loc, loc_type)
 
