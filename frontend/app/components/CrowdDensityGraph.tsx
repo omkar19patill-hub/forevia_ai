@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { crowdLevel } from "../lib/crowdLevel";
 
 interface LocationDensity {
   name: string;
@@ -27,20 +28,6 @@ const DEFAULT_LOCATIONS: LocationDensity[] = [
   { name: "Ghatkopar Metro", density: 38, type: "metro", predicted: true },
   { name: "BKC", density: 42, type: "metro", predicted: true },
 ];
-
-function getDensityColor(density: number): string {
-  if (density >= 80) return "#EF4444"; // Critical - Red
-  if (density >= 60) return "#F97316"; // High - Orange
-  if (density >= 40) return "#FDE047"; // Moderate - Yellow
-  return "#22C55E"; // Low - Green
-}
-
-function getDensityLabel(density: number): string {
-  if (density >= 80) return "CRITICAL";
-  if (density >= 60) return "HIGH";
-  if (density >= 40) return "MODERATE";
-  return "LOW";
-}
 
 export default function CrowdDensityGraph({
   title = "Crowd Density by Location",
@@ -148,10 +135,10 @@ export default function CrowdDensityGraph({
         {/* Legend */}
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
           {[
-            { label: "Critical (80-100%)", color: "#EF4444" },
-            { label: "High (60-79%)", color: "#F97316" },
-            { label: "Moderate (40-59%)", color: "#FDE047" },
-            { label: "Low (0-39%)", color: "#22C55E" },
+            { label: "Very High (80-100%)", color: "#EF4444" },
+            { label: "High (55-79%)", color: "#F97316" },
+            { label: "Moderate (30-54%)", color: "#FDE047" },
+            { label: "Low (0-29%)", color: "#22C55E" },
           ].map((item) => (
             <div
               key={item.label}
@@ -187,8 +174,8 @@ export default function CrowdDensityGraph({
       {/* Graph Bars */}
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {displayLocations.map((location, index) => {
-          const color = getDensityColor(location.density);
-          const label = getDensityLabel(location.density);
+          const { level, color } = crowdLevel(location.density);
+          const label = level.toUpperCase();
           const barWidth = animated
             ? `${(location.density / maxDensity) * 100}%`
             : "0%";
@@ -362,7 +349,7 @@ export default function CrowdDensityGraph({
             color: "#22C55E",
           },
           {
-            label: "Critical Zones",
+            label: "Very High Zones",
             value: displayLocations.filter((l) => l.density >= 80).length,
             color:
               displayLocations.filter((l) => l.density >= 80).length > 0

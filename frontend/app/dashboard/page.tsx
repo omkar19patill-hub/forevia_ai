@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useAuthGuard } from "../lib/useAuthGuard";
 import { api } from "../lib/api";
+import { crowdLevel } from "../lib/crowdLevel";
 import CrowdDensityGraph from "../components/CrowdDensityGraph";
 
 
@@ -27,19 +28,6 @@ const ZONE_DATA_BASE = [
 ];
 
 const HOURLY_LABELS = ["5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22"];
-
-function crowdColor(score: number) {
-  if (score >= 80) return "#EF4444";
-  if (score >= 60) return "#F97316";
-  if (score >= 40) return "#FDE047";
-  return "#22C55E";
-}
-function crowdLabel(score: number) {
-  if (score >= 80) return "CRITICAL";
-  if (score >= 60) return "HIGH";
-  if (score >= 40) return "MODERATE";
-  return "LOW";
-}
 
 export default function DashboardPage() {
   const { userName, isLoading, logout } = useAuthGuard();
@@ -261,7 +249,7 @@ export default function DashboardPage() {
             { label: "Active Zones", value: "47", sub: "Monitored" },
             { label: "Avg Crowd", value: pulse !== null ? `${pulse}%` : "--", sub: "City-wide Pulse" },
             { label: "Peak Right Now", value: liveTopZones[0]?.location?.split(" ")[0] || "CSMT", sub: `${liveTopZones[0]?.score ?? 94}% capacity` },
-            { label: "Alerts Active", value: String(criticalCount || 3), sub: "Critical zones" },
+            { label: "Alerts Active", value: String(criticalCount || 3), sub: "Very high zones" },
           ].map((s, i) => (
             <div key={s.label} style={{ padding: "20px 24px", borderRight: i < 3 ? "1px solid #222" : "none" }}>
               <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 6 }}>{s.label}</div>
@@ -303,7 +291,7 @@ export default function DashboardPage() {
             {/* Critical count */}
             <div style={{ textAlign: "center", flexShrink: 0 }}>
               <div style={{ fontFamily: "var(--font-heading)", fontSize: 40, fontWeight: 800, color: criticalCount > 0 ? "#EF4444" : "#22C55E", lineHeight: 1 }}>{criticalCount}</div>
-              <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, color: "#555", letterSpacing: "0.1em" }}>CRITICAL ZONES</div>
+              <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, color: "#555", letterSpacing: "0.1em" }}>VERY HIGH ZONES</div>
             </div>
           </div>
         )}
@@ -328,8 +316,8 @@ export default function DashboardPage() {
                       <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, color: "#444", letterSpacing: "0.1em", textTransform: "uppercase", marginTop: 2 }}>{z.mode} · {z.stations} pts</div>
                     </div>
                     <div style={{ textAlign: "right" }}>
-                      <div style={{ fontFamily: "var(--font-heading)", fontSize: 26, fontWeight: 800, color: crowdColor(z.avgCrowd), lineHeight: 1 }}>{z.avgCrowd}%</div>
-                      <div style={{ fontFamily: "var(--font-condensed)", fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", color: crowdColor(z.avgCrowd), marginTop: 4 }}>{crowdLabel(z.avgCrowd)}</div>
+                      <div style={{ fontFamily: "var(--font-heading)", fontSize: 26, fontWeight: 800, color: crowdLevel(z.avgCrowd).color, lineHeight: 1 }}>{z.avgCrowd}%</div>
+                      <div style={{ fontFamily: "var(--font-condensed)", fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", color: crowdLevel(z.avgCrowd).color, marginTop: 4 }}>{crowdLevel(z.avgCrowd).level.toUpperCase()}</div>
                       {/* Safety grade badge from live API */}
                       {(() => {
                         const stn = z.zone.includes("Western") ? "Andheri Station" :
@@ -404,7 +392,7 @@ export default function DashboardPage() {
                     <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, color: "#444", letterSpacing: "0.08em" }}>{s.line}</div>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <div style={{ fontFamily: "var(--font-heading)", fontSize: 16, fontWeight: 800, color: crowdColor(s.score) }}>{s.score}%</div>
+                    <div style={{ fontFamily: "var(--font-heading)", fontSize: 16, fontWeight: 800, color: crowdLevel(s.score).color }}>{s.score}%</div>
                   </div>
                 </div>
               ))}
@@ -463,7 +451,7 @@ export default function DashboardPage() {
                     <div style={{
                       width: "100%",
                       height: barsVisible ? `${score}%` : "0%",
-                      background: isCurrent ? "var(--color-accent)" : crowdColor(score),
+                      background: isCurrent ? "var(--color-accent)" : crowdLevel(score).color,
                       opacity: isCurrent ? 1 : 0.7,
                       transition: `height 0.8s cubic-bezier(0,0,.2,1) ${i * 30}ms`,
                       borderTop: isCurrent ? "2px solid var(--color-accent)" : "none",
@@ -480,7 +468,7 @@ export default function DashboardPage() {
               { label: "Low", color: "#22C55E" },
               { label: "Moderate", color: "#FDE047" },
               { label: "High", color: "#F97316" },
-              { label: "Critical", color: "#EF4444" },
+              { label: "Very High", color: "#EF4444" },
               { label: "Current Hour", color: "var(--color-accent)" },
             ].map(l => (
               <div key={l.label} style={{ display: "flex", alignItems: "center", gap: 6 }}>
