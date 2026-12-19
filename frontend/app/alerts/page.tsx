@@ -93,10 +93,10 @@ export default function AlertsPage() {
           const veryHigh = level === "Very High";
           const severity: Severity = veryHigh ? "very_high" : "high";
           const active = true;
-          const title = veryHigh ? `Extreme Overcrowding — ${loc.location}` : `Crowd Surge Detected`;
+          const title = veryHigh ? `Very high crowd predicted — ${loc.location}` : `High crowd predicted — ${loc.location}`;
           const desc = veryHigh
-            ? `${loc.location} has exceeded safe capacity. AI predicts high surge. Avoid entry if possible.`
-            : `High passenger volume at ${loc.location}. Expect delays and extended waiting times.`;
+            ? `The model predicts ${loc.location} to be near or above capacity this hour. Avoid if you can.`
+            : `The model predicts a high crowd at ${loc.location} this hour. Expect it to be crowded.`;
 
           newAlerts.push({
             id: idCounter++,
@@ -140,9 +140,8 @@ export default function AlertsPage() {
           console.error("Supabase fetch error", e);
         }
         
-        if (newAlerts.length > 0 || userAlerts.length > 0) {
-          setAlerts([...userAlerts, ...newAlerts]);
-        }
+        // Always replace: an empty list means nothing qualifies this hour (the page then says so).
+        setAlerts([...userAlerts, ...newAlerts]);
       } catch (err) {
         console.error("Failed to fetch alerts:", err);
       }
@@ -276,6 +275,11 @@ export default function AlertsPage() {
 
             {/* Alert Cards */}
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {zoneCount !== null && alerts.length === 0 && (
+                <div className="glass-panel" style={{ padding: "24px", fontFamily: "var(--font-body)", fontSize: 14, color: "#aaa", textAlign: "center" }}>
+                  No alerts predicted for this hour ({zoneCount} locations scored{zonesSample ? ", sample" : ""})
+                </div>
+              )}
               {filtered.map(alert => {
                 const cfg = SEV_CONFIG[alert.severity];
                 return (
