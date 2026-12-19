@@ -3,7 +3,7 @@
 ForeVia AI predicts how crowded places in Mumbai will be (railway stations, beaches, temples, markets) so commuters can pick a better time or route. You ask in plain English, a machine learning model gives a crowd score from 0 to 100, and an AI agent explains the result.
 ---
 
-## How it works (honest version)
+## How it works 
 
 - **Model:** a Random Forest **Regressor** (scikit-learn). It outputs one crowd score from 0 to 100. The label comes from that score: Low (under 30), Moderate (30-54), High (55-79), Very High (80+).
 - **10 input features:** day of week, hour, is weekend, is workday, zone, category, area type, weather condition, is monsoon season, is public holiday.
