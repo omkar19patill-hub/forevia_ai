@@ -6,6 +6,7 @@ import { useAuthGuard } from "../lib/useAuthGuard";
 import { supabase } from "../lib/supabaseClient";
 import { api } from "../lib/api";
 import { crowdLevel } from "../lib/crowdLevel";
+import ServerWait from "../components/ServerWait";
 
 
 const NAV_LINKS = [
@@ -79,8 +80,6 @@ export default function AlertsPage() {
         const hour = new Date().getHours();
         const data = await api.getCompare(hour);
         const locations = data.ranked_locations || [];
-        setZoneCount(locations.length);
-        setZonesSample(Boolean(data.offline));
         
         let idCounter = 1;
         const newAlerts: Alert[] = [];
@@ -142,6 +141,9 @@ export default function AlertsPage() {
         
         // Always replace: an empty list means nothing qualifies this hour (the page then says so).
         setAlerts([...userAlerts, ...newAlerts]);
+        // Set together with the alerts so "No alerts predicted" never flashes while user reports load.
+        setZoneCount(locations.length);
+        setZonesSample(Boolean(data.offline));
       } catch (err) {
         console.error("Failed to fetch alerts:", err);
       }
@@ -275,6 +277,16 @@ export default function AlertsPage() {
 
             {/* Alert Cards */}
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {zoneCount === null && (
+                <div className="glass-panel" style={{ padding: "24px", fontFamily: "var(--font-body)", fontSize: 14, color: "#aaa", textAlign: "center" }}>
+                  <ServerWait />
+                </div>
+              )}
+              {zoneCount !== null && alerts.length > 0 && filtered.length === 0 && filter !== "all" && (
+                <div className="glass-panel" style={{ padding: "24px", fontFamily: "var(--font-body)", fontSize: 14, color: "#aaa", textAlign: "center" }}>
+                  No {filter === "very_high" ? "Very High" : "High"} alerts this hour.
+                </div>
+              )}
               {zoneCount !== null && alerts.length === 0 && (
                 <div className="glass-panel" style={{ padding: "24px", fontFamily: "var(--font-body)", fontSize: 14, color: "#aaa", textAlign: "center" }}>
                   No alerts predicted for this hour ({zoneCount} locations scored{zonesSample ? ", sample" : ""})

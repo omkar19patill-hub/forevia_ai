@@ -105,6 +105,9 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const API_KEY = process.env.NEXT_PUBLIC_API_KEY || "FOREVIA_ENTERPRISE_KEY_2026";
 
+// /compare and /pulse wait this long (a sleeping Render server can take ~a minute), then use the offline sample.
+const SLOW_SERVER_TIMEOUT_MS = 60_000;
+
 async function fetchJson<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE_URL.replace(/\/$/, "")}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
   const headers = {
@@ -216,7 +219,7 @@ export const api = {
 
   async getCompare(hour: number): Promise<CompareResponse> {
     try {
-      return await fetchJson<CompareResponse>(`/compare?hour=${hour}`);
+      return await fetchJson<CompareResponse>(`/compare?hour=${hour}`, { signal: AbortSignal.timeout(SLOW_SERVER_TIMEOUT_MS) });
     } catch {
       return { ...fallbackCompare(hour), offline: true }; // built-in sample scores, not the model
     }
@@ -224,7 +227,7 @@ export const api = {
 
   async getPulse(): Promise<PulseResponse> {
     try {
-      return await fetchJson<PulseResponse>("/pulse");
+      return await fetchJson<PulseResponse>("/pulse", { signal: AbortSignal.timeout(SLOW_SERVER_TIMEOUT_MS) });
     } catch {
       return {
         offline: true, // built-in sample values, not the model

@@ -6,6 +6,7 @@ import { useAuthGuard } from "../lib/useAuthGuard";
 import { api } from "../lib/api";
 import { crowdLevel } from "../lib/crowdLevel";
 import CrowdDensityGraph from "../components/CrowdDensityGraph";
+import ServerWait from "../components/ServerWait";
 
 
 const NAV_LINKS = [
@@ -49,6 +50,7 @@ export default function DashboardPage() {
 
   // Dynamic state replacing static arrays
   const [zonesData, setZonesData] = useState(ZONE_DATA_BASE.map(z => ({ ...z, avgCrowd: z.defaultCrowd })));
+  const [zonesLoaded, setZonesLoaded] = useState(false); // false until the first /compare answer (or its offline sample)
   const [topCrowded, setTopCrowded] = useState<{ name: string; line: string; score: number; }[]>([]);
   const [hourlyScores, setHourlyScores] = useState<number[]>(Array(18).fill(30));
 
@@ -139,6 +141,7 @@ export default function DashboardPage() {
             }
             return { ...zb, avgCrowd: zb.defaultCrowd };
           }));
+          setZonesLoaded(true);
         }
 
         // Heatmap for hourly graph
@@ -260,6 +263,11 @@ export default function DashboardPage() {
         </div>
 
         {/* MUMBAI PULSE GAUGE */}
+        {pulse === null && (
+          <div style={{ background: "#111", border: "1px solid #222", padding: "24px 32px", marginBottom: 24, fontFamily: "var(--font-body)", fontSize: 14, color: "#aaa" }}>
+            <ServerWait />
+          </div>
+        )}
         {pulse !== null && (
           <div style={{ background: "#111", border: `1px solid ${pulseColor}22`, borderLeft: `4px solid ${pulseColor}`, padding: "24px 32px", marginBottom: 24, display: "flex", alignItems: "center", gap: 40, flexWrap: "wrap" }}>
             {/* Circular Gauge */}
@@ -304,7 +312,12 @@ export default function DashboardPage() {
               <span style={{ width: 24, height: 2, background: "#555", display: "inline-block" }} />
               Transit Zone Status
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 2 }}>
+            {!zonesLoaded && (
+              <div style={{ background: "#111", border: "1px solid #1e1e1e", padding: "20px", fontFamily: "var(--font-body)", fontSize: 14, color: "#aaa" }}>
+                <ServerWait />
+              </div>
+            )}
+            <div style={{ display: zonesLoaded ? "grid" : "none", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 2 }}>
               {zonesData.map(z => (
                 <div key={z.zone} style={{ background: "#111", border: "1px solid #1e1e1e", padding: "20px", transition: "border-color 0.2s, background 0.2s", cursor: "pointer" }}
                   onMouseEnter={e => { e.currentTarget.style.borderColor = z.color; e.currentTarget.style.background = "#141414"; }}
@@ -482,7 +495,7 @@ export default function DashboardPage() {
 
       {/* CROWD DENSITY GRAPH - Location Specific Predictions */}
       <div style={{ padding: "0 clamp(20px,5vw,64px) 32px" }}>
-        <CrowdDensityGraph
+        {zonesLoaded && <CrowdDensityGraph
           title="Crowd Density by Location"
           subtitle="AI-predicted crowd scores with location-specific values"
           locations={zonesData.map(z => ({
@@ -492,7 +505,7 @@ export default function DashboardPage() {
             predicted: true
           })).sort((a, b) => b.density - a.density)}
           maxBars={8}
-        />
+        />}
       </div>
 
       {/* FOOTER */}

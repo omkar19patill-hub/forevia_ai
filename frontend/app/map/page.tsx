@@ -6,6 +6,7 @@ import { APIProvider, Map, AdvancedMarker } from "@vis.gl/react-google-maps";
 import { useAuthGuard } from "../lib/useAuthGuard";
 import { api } from "../lib/api";
 import { crowdLevel, type CrowdLevel } from "../lib/crowdLevel";
+import ServerWait from "../components/ServerWait";
 
 
 // ── Types ──────────────────────────────────────────────────────
@@ -213,7 +214,7 @@ export default function MumbaiMapPage() {
           {loading && locations.length === 0 && (
             <div style={{ position: "absolute", inset: 0, background: "rgba(11,15,26,0.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, flexDirection: "column", gap: 14 }}>
               <div style={{ width: 40, height: 40, border: "3px solid #2A3352", borderTop: "3px solid #F97316", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-              <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 13, letterSpacing: "0.1em", color: "#9CA3B8" }}>FETCHING CROWD DATA…</span>
+              <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 13, letterSpacing: "0.1em", color: "#9CA3B8" }}><ServerWait /></span>
             </div>
           )}
 
