@@ -1,9 +1,6 @@
 # ForeVia AI
 
 ForeVia AI predicts how crowded places in Mumbai will be (railway stations, beaches, temples, markets) so commuters can pick a better time or route. You ask in plain English, a machine learning model gives a crowd score from 0 to 100, and an AI agent explains the result.
-
-Based on the original [CrowdSense-AI](https://github.com/<FRIEND'S GITHUB>/CrowdSense-AI) project by <FRIEND'S REAL NAME>.
-
 ---
 
 ## How it works (honest version)
