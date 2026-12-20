@@ -8,16 +8,18 @@ How it proves it:
 - predict_crowd is wrapped to record what it returned; each URL's score must equal it exactly.
 - Live APIs are stubbed (rain = 0) so the rain boost adds nothing and the test runs offline.
 - The clock is faked to a Wednesday and then a Saturday: the model must get the right weekend flag.
+- The process clock is faked as UTC: now_ist() must still give the Mumbai hour and weekday.
 """
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+import clock
 import api.routes as routes
 import model.inference as inference
 import tools.weather_tool, tools.traffic_tool, tools.tide_tool
@@ -72,12 +74,12 @@ routes.predict_crowd = spy
 
 
 def fake_clock(when):
+    """Pretend the process clock reads `when` (timezone-aware); now(tz) converts it like the real one."""
     class FakeDatetime(datetime):
         @classmethod
         def now(cls, tz=None):
-            return when
-    routes.datetime = FakeDatetime
-    inference.datetime = FakeDatetime
+            return when.astimezone(tz)
+    clock.datetime = FakeDatetime
 
 
 def score_of(location):
@@ -154,12 +156,22 @@ def check_crowd_label_boundaries():
     print("OK crowd_label boundaries (29.9, 30, 54.9, 55, 79.9, 80)")
 
 
+def check_now_ist_on_utc_server():
+    fake_clock(datetime(2026, 12, 20, 7, 49, tzinfo=timezone.utc))  # Sunday 13:19 IST
+    assert clock.now_ist().hour == 13, clock.now_ist()
+    assert TestClient(app).get("/pulse").json()["hour"] == 13
+    fake_clock(datetime(2026, 12, 19, 20, 0, tzinfo=timezone.utc))  # Saturday 20:00 UTC
+    assert clock.now_ist().strftime("%A") == "Sunday", clock.now_ist()
+    print("OK now_ist on a UTC clock: 07:49 UTC -> hour 13, Saturday 20:00 UTC -> Sunday")
+
+
 app = FastAPI()
 app.include_router(routes.router)
 
 if __name__ == "__main__":
     assert routes.crowd_model is not None, "crowd_model.pkl not loaded"
-    check_all_urls(datetime(2026, 12, 9, 9))   # Wednesday
-    check_all_urls(datetime(2026, 12, 12, 9))  # Saturday
+    check_all_urls(datetime(2026, 12, 9, 9, tzinfo=clock.IST))   # Wednesday
+    check_all_urls(datetime(2026, 12, 12, 9, tzinfo=clock.IST))  # Saturday
     check_heatmap_and_best_time()
     check_crowd_label_boundaries()
+    check_now_ist_on_utc_server()

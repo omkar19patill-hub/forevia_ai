@@ -31,3 +31,5 @@ services:
         sync: false
       - key: PYTHON_VERSION
         value: 3.12.15
+      - key: TZ
+        value: Asia/Kolkata
