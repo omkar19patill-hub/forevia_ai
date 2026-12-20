@@ -69,6 +69,7 @@ export interface PulseResponse {
 export interface HeatmapResponse {
   location: string;
   heatmap: number[][];
+  offline?: boolean; // true = built-in sample, not the model
 }
 
 export interface SafetyScoreResponse {
@@ -261,7 +262,7 @@ export const api = {
     try {
       return await fetchJson<HeatmapResponse>(`/heatmap?location=${encodeURIComponent(location)}`);
     } catch {
-      return fallbackHeatmap(location);
+      return { ...fallbackHeatmap(location), offline: true }; // built-in sample, not the model
     }
   },
 

@@ -18,14 +18,14 @@ const NAV_LINKS = [
 ];
 
 const ZONE_DATA_BASE = [
-  { zone: "Western Railways", typeFilter: "railway", mode: "Railway", stations: 36, defaultCrowd: 78, peak: "08:00–10:00", color: "#F97316", icon: "🚆" },
-  { zone: "Central Railways", typeFilter: "railway", mode: "Railway", stations: 31, defaultCrowd: 82, peak: "07:30–09:30", color: "#EF4444", icon: "🚆" },
-  { zone: "Metro Line 1", typeFilter: "metro", mode: "Metro", stations: 12, defaultCrowd: 61, peak: "09:00–11:00", color: "#818CF8", icon: "🚇" },
-  { zone: "Metro Line 2A", typeFilter: "metro", mode: "Metro", stations: 17, defaultCrowd: 55, peak: "08:30–10:30", color: "#60A5FA", icon: "🚇" },
-  { zone: "BEST Bus Network", typeFilter: "bus_stop", mode: "Bus", stations: 520, defaultCrowd: 49, peak: "07:00–09:00", color: "#34D399", icon: "🚌" },
-  { zone: "Auto/Cab Zones", typeFilter: "auto_zone", mode: "Auto", stations: 80, defaultCrowd: 38, peak: "08:00–09:00", color: "#FDE047", icon: "🛺" },
-  { zone: "Harbour Line", typeFilter: "railway", mode: "Railway", stations: 22, defaultCrowd: 70, peak: "08:00–10:00", color: "#F472B6", icon: "🚆" },
-  { zone: "Metro Line 7", typeFilter: "metro", mode: "Metro", stations: 13, defaultCrowd: 43, peak: "09:30–11:00", color: "#A78BFA", icon: "🚇" },
+  { zone: "Western Railways", typeFilter: "railway", mode: "Railway", stations: 36, peak: "08:00–10:00", color: "#F97316", icon: "🚆" },
+  { zone: "Central Railways", typeFilter: "railway", mode: "Railway", stations: 31, peak: "07:30–09:30", color: "#EF4444", icon: "🚆" },
+  { zone: "Metro Line 1", typeFilter: "metro", mode: "Metro", stations: 12, peak: "09:00–11:00", color: "#818CF8", icon: "🚇" },
+  { zone: "Metro Line 2A", typeFilter: "metro", mode: "Metro", stations: 17, peak: "08:30–10:30", color: "#60A5FA", icon: "🚇" },
+  { zone: "BEST Bus Network", typeFilter: "bus_stop", mode: "Bus", stations: 520, peak: "07:00–09:00", color: "#34D399", icon: "🚌" },
+  { zone: "Auto/Cab Zones", typeFilter: "auto_zone", mode: "Auto", stations: 80, peak: "08:00–09:00", color: "#FDE047", icon: "🛺" },
+  { zone: "Harbour Line", typeFilter: "railway", mode: "Railway", stations: 22, peak: "08:00–10:00", color: "#F472B6", icon: "🚆" },
+  { zone: "Metro Line 7", typeFilter: "metro", mode: "Metro", stations: 13, peak: "09:30–11:00", color: "#A78BFA", icon: "🚇" },
 ];
 
 const HOURLY_LABELS = ["5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22"];
@@ -44,15 +44,18 @@ export default function DashboardPage() {
   const [pulseColor, setPulseColor] = useState("#555");
   const [pulseAdvice, setPulseAdvice] = useState("");
   const [criticalCount, setCriticalCount] = useState(0);
-  const [liveTopZones, setLiveTopZones] = useState<{ location: string; score: number; type: string }[]>([]);
   const [pulseLoading, setPulseLoading] = useState(true);
   const [pulseOffline, setPulseOffline] = useState(false);
 
   // Dynamic state replacing static arrays
-  const [zonesData, setZonesData] = useState(ZONE_DATA_BASE.map(z => ({ ...z, avgCrowd: z.defaultCrowd })));
+  // avgCrowd is null when /compare has no location of that type (shown as "--").
+  const [zonesData, setZonesData] = useState(ZONE_DATA_BASE.map(z => ({ ...z, avgCrowd: null as number | null })));
   const [zonesLoaded, setZonesLoaded] = useState(false); // false until the first /compare answer (or its offline sample)
+  // Stats row, computed from /compare; null until it answers.
+  const [compareStats, setCompareStats] = useState<{ scored: number; top: { location: string; crowd_score: number } | undefined; veryHigh: number; offline: boolean } | null>(null);
   const [topCrowded, setTopCrowded] = useState<{ name: string; line: string; score: number; }[]>([]);
-  const [hourlyScores, setHourlyScores] = useState<number[]>(Array(18).fill(30));
+  const [hourlyScores, setHourlyScores] = useState<number[]>([]); // empty until /heatmap answers
+  const [hourlyOffline, setHourlyOffline] = useState(false);
 
   // Low crowd spots configuration
   const LOW_CROWD_THRESHOLD = 40; // Configurable threshold for low crowd
@@ -94,7 +97,6 @@ export default function DashboardPage() {
           setPulseColor(d.color);
           setPulseAdvice(d.advice);
           setCriticalCount(d.critical_zone_count || 0);
-          setLiveTopZones(d.top_crowded || []);
 
           if (d.top_crowded) {
             setTopCrowded(d.top_crowded.map((z: any) => ({
@@ -102,19 +104,6 @@ export default function DashboardPage() {
               line: z.type.toUpperCase(),
               score: z.score,
             })));
-
-            // Generate low crowd spots from zones with score below threshold
-            const lowSpots = zonesData
-              .filter(z => z.avgCrowd < LOW_CROWD_THRESHOLD)
-              .map(z => ({
-                name: z.zone,
-                line: z.mode.toUpperCase(),
-                score: z.avgCrowd,
-                type: "low"
-              }))
-              .sort((a, b) => a.score - b.score) // Lowest first
-              .slice(0, 5); // Top 5 lowest
-            setLowCrowdSpots(lowSpots);
           }
           setPulseLoading(false);
         }
@@ -138,15 +127,29 @@ export default function DashboardPage() {
         if (cd && cd.ranked_locations) {
           const locs = cd.ranked_locations;
           // Map new ZONE data
-          setZonesData(ZONE_DATA_BASE.map(zb => {
+          const zones = ZONE_DATA_BASE.map(zb => {
             const matched = locs.filter((l: any) => l.type === zb.typeFilter);
             if (matched.length > 0) {
               const avg = matched.reduce((sum: number, cur: any) => sum + cur.crowd_score, 0) / matched.length;
-              return { ...zb, avgCrowd: Math.round(avg) };
+              return { ...zb, avgCrowd: Math.round(avg) as number | null };
             }
-            return { ...zb, avgCrowd: zb.defaultCrowd };
-          }));
+            return { ...zb, avgCrowd: null };
+          });
+          setZonesData(zones);
           setZonesLoaded(true);
+          setCompareStats({
+            scored: locs.length,
+            top: locs[0], // ranked highest first
+            veryHigh: locs.filter(l => crowdLevel(l.crowd_score).level === "Very High").length,
+            offline: Boolean(cd.offline),
+          });
+
+          // Low crowd spots from these fresh zone averages (it used to read the defaults captured when /pulse polling started).
+          setLowCrowdSpots(zones
+            .filter((z): z is typeof z & { avgCrowd: number } => z.avgCrowd !== null && z.avgCrowd < LOW_CROWD_THRESHOLD)
+            .map(z => ({ name: z.zone, line: z.mode.toUpperCase(), score: z.avgCrowd, type: "low" }))
+            .sort((a, b) => a.score - b.score) // Lowest first
+            .slice(0, 5)); // Top 5 lowest
         }
 
         // Heatmap for hourly graph
@@ -155,6 +158,7 @@ export default function DashboardPage() {
           const todayIdx = (new Date().getDay() + 6) % 7;
           if (hd.heatmap && hd.heatmap[todayIdx]) {
             setHourlyScores(hd.heatmap[todayIdx]);
+            setHourlyOffline(Boolean(hd.offline));
           }
         }
       } catch (e) { }
@@ -254,10 +258,10 @@ export default function DashboardPage() {
         {/* SYSTEM STATS ROW */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 2, marginBottom: 32, border: "1px solid #222", background: "#111" }}>
           {[
-            { label: "Active Zones", value: "47", sub: "Monitored" },
-            { label: "Avg Crowd", value: pulse !== null ? `${pulse}%` : "--", sub: "City-wide Pulse" },
-            { label: "Peak Right Now", value: liveTopZones[0]?.location?.split(" ")[0] || "CSMT", sub: `${liveTopZones[0]?.score ?? 94}% capacity` },
-            { label: "Alerts Active", value: String(criticalCount || 3), sub: "Very high zones" },
+            { label: "Locations Scored", value: compareStats ? String(compareStats.scored) : "--", sub: compareStats?.offline ? "Sample data" : "This hour" },
+            { label: "Avg Crowd", value: pulse !== null ? `${pulse}%` : "--", sub: pulseOffline ? "City-wide pulse · sample" : "City-wide pulse" },
+            { label: "Peak Right Now", value: compareStats?.top?.location.split(" ")[0] ?? "--", sub: compareStats?.top ? `${compareStats.top.crowd_score}% predicted${compareStats.offline ? " · sample" : ""}` : "" },
+            { label: "Very High Now", value: compareStats ? String(compareStats.veryHigh) : "--", sub: compareStats?.offline ? "Score 80+ · sample" : "Locations scoring 80+" },
           ].map((s, i) => (
             <div key={s.label} style={{ padding: "20px 24px", borderRight: i < 3 ? "1px solid #222" : "none" }}>
               <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 6 }}>{s.label}</div>
@@ -315,7 +319,7 @@ export default function DashboardPage() {
           <div>
             <div style={{ fontFamily: "var(--font-condensed)", fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 16, display: "flex", alignItems: "center", gap: 8 }}>
               <span style={{ width: 24, height: 2, background: "#555", display: "inline-block" }} />
-              Transit Zone Status
+              Transit Zone Status{compareStats?.offline ? " · SAMPLE" : ""}
             </div>
             {!zonesLoaded && (
               <div style={{ background: "#111", border: "1px solid #1e1e1e", padding: "20px", fontFamily: "var(--font-body)", fontSize: 14, color: "#aaa" }}>
@@ -334,8 +338,12 @@ export default function DashboardPage() {
                       <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, color: "#444", letterSpacing: "0.1em", textTransform: "uppercase", marginTop: 2 }}>{z.mode} · {z.stations} pts</div>
                     </div>
                     <div style={{ textAlign: "right" }}>
-                      <div style={{ fontFamily: "var(--font-heading)", fontSize: 26, fontWeight: 800, color: crowdLevel(z.avgCrowd).color, lineHeight: 1 }}>{z.avgCrowd}%</div>
-                      <div style={{ fontFamily: "var(--font-condensed)", fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", color: crowdLevel(z.avgCrowd).color, marginTop: 4 }}>{crowdLevel(z.avgCrowd).level.toUpperCase()}</div>
+                      {z.avgCrowd === null ? (
+                        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26, fontWeight: 800, color: "#555", lineHeight: 1 }}>--</div>
+                      ) : (<>
+                        <div style={{ fontFamily: "var(--font-heading)", fontSize: 26, fontWeight: 800, color: crowdLevel(z.avgCrowd).color, lineHeight: 1 }}>{z.avgCrowd}%</div>
+                        <div style={{ fontFamily: "var(--font-condensed)", fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", color: crowdLevel(z.avgCrowd).color, marginTop: 4 }}>{crowdLevel(z.avgCrowd).level.toUpperCase()}</div>
+                      </>)}
                       {/* Safety grade badge from live API */}
                       {(() => {
                         const stn = z.zone.includes("Western") ? "Andheri Station" :
@@ -353,7 +361,7 @@ export default function DashboardPage() {
                   </div>
                   {/* Progress bar */}
                   <div style={{ height: 3, background: "#1e1e1e", borderRadius: 0, overflow: "hidden", marginBottom: 10 }}>
-                    <div style={{ height: "100%", width: `${z.avgCrowd}%`, background: z.color, transition: "width 1s ease" }} />
+                    <div style={{ height: "100%", width: `${z.avgCrowd ?? 0}%`, background: z.color, transition: "width 1s ease" }} />
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "#444" }}>Peak: {z.peak}</div>
@@ -372,9 +380,11 @@ export default function DashboardPage() {
             <div style={{ background: "#111", border: "1px solid #1e1e1e" }}>
               <div style={{ padding: "16px 20px", borderBottom: "1px solid #1e1e1e", display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#22C55E", display: "inline-block", animation: "live-pulse 1.4s ease-in-out infinite" }} />
-                <span style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#666" }}>Low Crowd Alternatives (&lt;{LOW_CROWD_THRESHOLD}%)</span>
+                <span style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#666" }}>Low Crowd Alternatives (&lt;{LOW_CROWD_THRESHOLD}%){compareStats?.offline ? " · SAMPLE" : ""}</span>
               </div>
-              {lowCrowdSpots.length > 0 ? (
+              {!zonesLoaded ? (
+                <div style={{ padding: "20px", textAlign: "center", fontFamily: "var(--font-body)", fontSize: 13, color: "#666" }}><ServerWait /></div>
+              ) : lowCrowdSpots.length > 0 ? (
                 lowCrowdSpots.map((s, i) => (
                   <div key={s.name} style={{ padding: "14px 20px", borderBottom: i < lowCrowdSpots.length - 1 ? "1px solid #1a1a1a" : "none", display: "flex", alignItems: "center", gap: 12 }}>
                     <div style={{ fontFamily: "var(--font-heading)", fontSize: 13, fontWeight: 800, color: "#22C55E", width: 20 }}>●</div>
@@ -391,7 +401,7 @@ export default function DashboardPage() {
               ) : (
                 <div style={{ padding: "20px", textAlign: "center" }}>
                   <div style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "#666" }}>No low crowd spots available</div>
-                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "#444", marginTop: 4 }}>All zones above {LOW_CROWD_THRESHOLD}% capacity</div>
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "#444", marginTop: 4 }}>All zones predicted at {LOW_CROWD_THRESHOLD}% or above</div>
                 </div>
               )}
             </div>
@@ -423,7 +433,7 @@ export default function DashboardPage() {
                 {[
                   { label: "Ask AI — Predict my route", href: "/commuter", accent: true },
                   { label: "View Crowd Heatmap", href: "/analytics", accent: false },
-                  { label: "Active Alerts (3)", href: "/alerts", accent: false },
+                  { label: "View Alerts", href: "/alerts", accent: false },
                   { label: "Open Live Map", href: "/map", accent: false },
                 ].map(a => (
                   <Link key={a.label} href={a.href} style={{
@@ -457,10 +467,14 @@ export default function DashboardPage() {
             </div>
             <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "#444", textAlign: "right" }}>
               <div>Current: <span style={{ color: "var(--color-accent)" }}>{HOURLY_LABELS.indexOf(String(currentHour)) >= 0 ? Math.round(hourlyScores[HOURLY_LABELS.indexOf(String(currentHour))]) || "--" : "--"}%</span></div>
-              <div style={{ marginTop: 4 }}>Peak: {Math.max(...(hourlyScores.length > 0 ? hourlyScores : [0]))}%</div>
+              <div style={{ marginTop: 4 }}>Peak: {hourlyScores.length > 0 ? `${Math.max(...hourlyScores)}%` : "--"}</div>
+              {hourlyOffline && <div style={{ marginTop: 4 }}>SAMPLE</div>}
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 160 }}>
+            {hourlyScores.length === 0 && (
+              <div style={{ alignSelf: "center", margin: "0 auto", fontFamily: "var(--font-body)", fontSize: 14, color: "#aaa" }}><ServerWait /></div>
+            )}
             {hourlyScores.map((score, i) => {
               const isCurrent = HOURLY_LABELS[i] === String(currentHour);
               return (
@@ -503,7 +517,7 @@ export default function DashboardPage() {
         {zonesLoaded && <CrowdDensityGraph
           title="Crowd Density by Location"
           subtitle="AI-predicted crowd scores with location-specific values"
-          locations={zonesData.map(z => ({
+          locations={zonesData.filter((z): z is typeof z & { avgCrowd: number } => z.avgCrowd !== null).map(z => ({
             name: z.zone,
             density: z.avgCrowd,
             type: z.mode,
