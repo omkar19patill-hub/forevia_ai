@@ -6,7 +6,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 from agents.langgraph_flow import run_agent
 from tools.mumbai_context import MUMBAI_LOCATIONS
-from model.inference import load_resources, predict_crowd, location_profile, MONTH_WEATHER
+from model.inference import load_resources, predict_crowd, crowd_label, location_profile, MONTH_WEATHER
 from model.cascade_engine import (
     propagate_cascade,
     compute_network_pulse,
@@ -252,7 +252,7 @@ async def predict_detailed(location: str, hour: int | None = None):
         score = get_mock_crowd_score(location, h, "weekend" if is_weekend else "weekday")
         prediction_result = {
             "crowd_score": score,
-            "crowd_label": "Moderate" if score <= 60 else "High" if score <= 80 else "Very High",
+            "crowd_label": crowd_label(score),
             "confidence": 65.0,
             "model_used": "Heuristic (ML model unavailable)"
         }

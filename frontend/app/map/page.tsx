@@ -5,6 +5,8 @@ import Link from "next/link";
 import { APIProvider, Map, AdvancedMarker } from "@vis.gl/react-google-maps";
 import { useAuthGuard } from "../lib/useAuthGuard";
 import { api } from "../lib/api";
+import { crowdLevel, type CrowdLevel } from "../lib/crowdLevel";
+import ServerWait from "../components/ServerWait";
 
 
 // ── Types ──────────────────────────────────────────────────────
@@ -17,11 +19,16 @@ type LocationPoint = {
 };
 
 // ── Severity helpers ───────────────────────────────────────────
+const PIN_STYLE: Record<CrowdLevel, { glow: string; pinBg: string }> = {
+  "Low":       { glow: "rgba(34,197,94,0.5)",  pinBg: "#14532d" },
+  "Moderate":  { glow: "rgba(253,224,71,0.5)", pinBg: "#713f12" },
+  "High":      { glow: "rgba(249,115,22,0.6)", pinBg: "#7c2d12" },
+  "Very High": { glow: "rgba(239,68,68,0.7)",  pinBg: "#7f1d1d" },
+};
+
 function getMeta(score: number) {
-  if (score < 30) return { color: "#22C55E", label: "LOW",      glow: "rgba(34,197,94,0.5)",   pinBg: "#14532d" };
-  if (score < 55) return { color: "#FDE047", label: "MODERATE", glow: "rgba(253,224,71,0.5)",   pinBg: "#713f12" };
-  if (score < 80) return { color: "#F97316", label: "HIGH",     glow: "rgba(249,115,22,0.6)",  pinBg: "#7c2d12" };
-  return            { color: "#EF4444", label: "CRITICAL",      glow: "rgba(239,68,68,0.7)",   pinBg: "#7f1d1d" };
+  const { level, color } = crowdLevel(score);
+  return { color, label: level.toUpperCase(), ...PIN_STYLE[level] };
 }
 
 // Type → emoji badge
@@ -147,7 +154,7 @@ export default function MumbaiMapPage() {
 
           {/* Legend */}
           <div style={{ padding: "8px 16px", borderBottom: "0.5px solid #2A3352", display: "flex", flexWrap: "wrap", gap: 10 }}>
-            {[{ l: "LOW", c: "#22C55E" }, { l: "MODERATE", c: "#FDE047" }, { l: "HIGH", c: "#F97316" }, { l: "CRITICAL", c: "#EF4444" }].map(x => (
+            {[{ l: "LOW", c: "#22C55E" }, { l: "MODERATE", c: "#FDE047" }, { l: "HIGH", c: "#F97316" }, { l: "VERY HIGH", c: "#EF4444" }].map(x => (
               <div key={x.l} style={{ display: "flex", alignItems: "center", gap: 5 }}>
                 <div style={{ width: 8, height: 8, borderRadius: "50%", background: x.c, boxShadow: `0 0 6px ${x.c}` }} />
                 <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 10, color: x.c, fontWeight: 700 }}>{x.l}</span>
@@ -207,7 +214,7 @@ export default function MumbaiMapPage() {
           {loading && locations.length === 0 && (
             <div style={{ position: "absolute", inset: 0, background: "rgba(11,15,26,0.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, flexDirection: "column", gap: 14 }}>
               <div style={{ width: 40, height: 40, border: "3px solid #2A3352", borderTop: "3px solid #F97316", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-              <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 13, letterSpacing: "0.1em", color: "#9CA3B8" }}>FETCHING CROWD DATA…</span>
+              <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 13, letterSpacing: "0.1em", color: "#9CA3B8" }}><ServerWait /></span>
             </div>
           )}
 

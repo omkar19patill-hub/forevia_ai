@@ -4,7 +4,9 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuthGuard } from "../lib/useAuthGuard";
 import { supabase } from "../lib/supabaseClient";
-import { api } from "../lib/api";
+import { api, SLOW_SERVER_TIMEOUT_MS } from "../lib/api";
+import { crowdLevel } from "../lib/crowdLevel";
+import ServerWait from "../components/ServerWait";
 
 
 const NAV_LINKS = [
@@ -15,7 +17,8 @@ const NAV_LINKS = [
   { label: "Map", href: "/map", icon: "🗺" },
 ];
 
-type Severity = "critical" | "high" | "moderate" | "info";
+// Model alerts are only "very_high" or "high" (crowdLevel). "moderate" and "info" come only from user reports.
+type Severity = "very_high" | "high" | "moderate" | "info";
 
 interface Alert {
   id: number;
@@ -37,29 +40,19 @@ function sourceLabel(a: Alert): string {
   return "SAMPLE";
 }
 
-const INITIAL_ALERTS: Alert[] = [
-  { id: 1, severity: "critical", location: "CSMT", mode: "Railway", title: "Extreme Overcrowding — Platform 3", desc: "Platform 3 at CSMT has exceeded safe capacity by 35%. Holding pattern active. Avoid entry until 20:00.", time: "Just now", crowd: 97, active: true },
-  { id: 2, severity: "critical", location: "Dadar", mode: "Railway", title: "Crowd Surge — Western & Central Junction", desc: "Simultaneous WR + CR train arrivals causing surge at Dadar overbridge. AI predicts resolve by 19:45.", time: "3 min ago", crowd: 91, active: true },
-  { id: 3, severity: "high", location: "Andheri Metro", mode: "Metro", title: "Metro L1 — Peak Overload", desc: "Metro Line 1 towards Versova operating at 88% capacity. Next 3 trains showing reduced wait times.", time: "8 min ago", crowd: 85, active: true },
-  { id: 4, severity: "high", location: "Kurla", mode: "Railway", title: "Harbour Line Delay Impact", desc: "15-minute signal delay on Harbour Line causing platform backlog at Kurla. Alternate via CR main suggested.", time: "12 min ago", crowd: 78, active: true },
-  { id: 5, severity: "moderate", location: "Borivali", mode: "Railway", title: "Rush Hour Build-Up", desc: "Western Railway northbound platforms building up ahead of evening peak. Crowd expected to peak at 19:00.", time: "18 min ago", crowd: 65, active: false },
-  { id: 6, severity: "moderate", location: "Bandra", mode: "Bus", title: "BEST Route 221 — High Occupancy", desc: "Bus route 221 (Bandra–Kurla) operating at 72% load. Additional buses deployed at 18:30.", time: "22 min ago", crowd: 60, active: false },
-  { id: 7, severity: "info", location: "Marine Lines", mode: "Railway", title: "Tide Advisory — Coastal Route", desc: "High tide expected at 18:20. Coastal train routes may experience minor delays. Plan 10 extra minutes.", time: "35 min ago", crowd: 42, active: false },
-  { id: 8, severity: "info", location: "Ghatkopar", mode: "Metro", title: "Metro–Railway Interchange — Optimal", desc: "Metro Line 1 Ghatkopar interchange currently at low crowd (38%). Best time to use metro connection.", time: "40 min ago", crowd: 38, active: false },
-];
-
 const SEV_CONFIG: Record<Severity, { color: string; bg: string; border: string; label: string; icon: string }> = {
-  critical: { color: "#EF4444", bg: "rgba(239,68,68,0.08)", border: "#7f1d1d", label: "CRITICAL", icon: "🚨" },
+  very_high: { color: "#EF4444", bg: "rgba(239,68,68,0.08)", border: "#7f1d1d", label: "VERY HIGH", icon: "🚨" },
   high:     { color: "#F97316", bg: "rgba(249,115,22,0.07)", border: "#78350f", label: "HIGH",     icon: "⚠️" },
   moderate: { color: "#FDE047", bg: "rgba(253,224,71,0.06)", border: "#78350f", label: "MODERATE", icon: "🔶" },
   info:     { color: "#60A5FA", bg: "rgba(96,165,250,0.06)", border: "#1e3a5f", label: "INFO",     icon: "ℹ️" },
 };
 
-const FILTER_OPTIONS: (Severity | "all")[] = ["all", "critical", "high", "moderate", "info"];
+// Moderate/info user reports appear only under "all".
+const FILTER_OPTIONS: (Severity | "all")[] = ["all", "very_high", "high"];
 
 export default function AlertsPage() {
   const { userName, isLoading: authLoading, logout } = useAuthGuard();
-  const [alerts, setAlerts] = useState<Alert[]>(INITIAL_ALERTS);
+  const [alerts, setAlerts] = useState<Alert[]>([]);
   const [filter, setFilter] = useState<Severity | "all">("all");
   const [time, setTime] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -82,46 +75,31 @@ export default function AlertsPage() {
 
   // Poll the backend's model predictions (/compare) every 10s
   useEffect(() => {
+    let inFlight = false; // skip a tick while the previous request is still running (Render cold start)
     const fetchAlerts = async () => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const hour = new Date().getHours();
         const data = await api.getCompare(hour);
         const locations = data.ranked_locations || [];
-        setZoneCount(locations.length);
-        setZonesSample(Boolean(data.offline));
         
         let idCounter = 1;
         const newAlerts: Alert[] = [];
         
         for (const loc of locations) {
           const score = loc.crowd_score;
-          if (score < 40) continue; // Show alerts from moderate and up
-          
-          let severity: Severity = "info";
-          let active = false;
-          let title = "";
-          let desc = "";
-          
-          if (score >= 85) {
-            severity = "critical";
-            active = true;
-            title = `Extreme Overcrowding — ${loc.location}`;
-            desc = `${loc.location} has exceeded safe capacity. AI predicts high surge. Avoid entry if possible.`;
-          } else if (score >= 75) {
-            severity = "high";
-            active = true;
-            title = `Crowd Surge Detected`;
-            desc = `High passenger volume at ${loc.location}. Expect delays and extended waiting times.`;
-          } else if (score >= 60) {
-            severity = "moderate";
-            title = `Rush Hour Build-Up`;
-            desc = `${loc.type === "railway" ? "Platform" : "Area"} building up ahead of peak. Crowd expected to rise.`;
-          } else {
-            severity = "info";
-            title = `System Advisory`;
-            desc = `Traffic flow is steady. Minor disruptions possible. Plan ahead.`;
-          }
-          
+          const { level } = crowdLevel(score);
+          if (level !== "Very High" && level !== "High") continue; // alerts only at High and above
+
+          const veryHigh = level === "Very High";
+          const severity: Severity = veryHigh ? "very_high" : "high";
+          const active = true;
+          const title = veryHigh ? `Very high crowd predicted — ${loc.location}` : `High crowd predicted — ${loc.location}`;
+          const desc = veryHigh
+            ? `The model predicts ${loc.location} to be near or above capacity this hour. Avoid if you can.`
+            : `The model predicts a high crowd at ${loc.location} this hour. Expect it to be crowded.`;
+
           newAlerts.push({
             id: idCounter++,
             severity,
@@ -143,12 +121,14 @@ export default function AlertsPage() {
             .select("*")
             .eq("active", true)
             .order("created_at", { ascending: false })
-            .limit(10);
+            .limit(10)
+            .abortSignal(AbortSignal.timeout(SLOW_SERVER_TIMEOUT_MS)); // never hang, so inFlight is always released
             
           if (dbData) {
             userAlerts = dbData.map((d: any) => ({
               id: idCounter++,
-              severity: d.severity as Severity,
+              // Backend report words: critical -> very_high; high, moderate, info unchanged.
+              severity: (d.severity === "critical" ? "very_high" : d.severity) as Severity,
               location: d.location,
               mode: d.mode,
               title: `[USER REPORT] ${d.title}`,
@@ -163,11 +143,15 @@ export default function AlertsPage() {
           console.error("Supabase fetch error", e);
         }
         
-        if (newAlerts.length > 0 || userAlerts.length > 0) {
-          setAlerts([...userAlerts, ...newAlerts]);
-        }
+        // Always replace: an empty list means nothing qualifies this hour (the page then says so).
+        setAlerts([...userAlerts, ...newAlerts]);
+        // Set together with the alerts so "No alerts predicted" never flashes while user reports load.
+        setZoneCount(locations.length);
+        setZonesSample(Boolean(data.offline));
       } catch (err) {
         console.error("Failed to fetch alerts:", err);
+      } finally {
+        inFlight = false;
       }
     };
     
@@ -177,8 +161,8 @@ export default function AlertsPage() {
   }, []);
 
   const filtered = filter === "all" ? alerts : alerts.filter(a => a.severity === filter);
-  const activeCritical = alerts.filter(a => a.severity === "critical" && a.active).length;
-  const criticalIsSample = alerts.some(a => a.severity === "critical" && a.active && !a.source);
+  const activeVeryHigh = alerts.filter(a => a.severity === "very_high" && a.active).length;
+  const veryHighIsSample = alerts.some(a => a.severity === "very_high" && a.active && !a.source);
 
   const handleReport = async () => {
     if (!userReport) return;
@@ -231,12 +215,12 @@ export default function AlertsPage() {
         <button className="hide-desktop" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} style={{ marginLeft: "auto", background: "none", border: "none", color: "#fff", fontSize: 24, cursor: "pointer" }}>{mobileMenuOpen ? "×" : "≡"}</button>
       </nav>
 
-      {/* CRITICAL BANNER */}
-      {activeCritical > 0 && (
+      {/* VERY HIGH BANNER */}
+      {activeVeryHigh > 0 && (
         <div style={{ background: "rgba(239,68,68,0.12)", borderBottom: "1px solid #7f1d1d", padding: "12px clamp(20px,5vw,64px)", display: "flex", alignItems: "center", gap: 12 }}>
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#EF4444", display: "inline-block", animation: "live-pulse 1.4s ease-in-out infinite" }} />
           <span style={{ fontFamily: "var(--font-condensed)", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "#EF4444" }}>
-            {activeCritical} CRITICAL ALERT{activeCritical > 1 ? "S" : ""} {criticalIsSample ? "— SAMPLE DATA" : "PREDICTED FOR THIS HOUR"}
+            {activeVeryHigh} VERY HIGH ALERT{activeVeryHigh > 1 ? "S" : ""} {veryHighIsSample ? "— SAMPLE DATA" : "PREDICTED FOR THIS HOUR"}
           </span>
           <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 10, color: "#666" }}>{time} IST</span>
         </div>
@@ -264,14 +248,12 @@ export default function AlertsPage() {
           {/* ALERT FEED */}
           <div>
             {/* Summary Stats */}
-            <div className="glass-panel" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 0, marginBottom: 32, overflow: "hidden", border: "1px solid rgba(255,255,255,0.08)" }}>
+            <div className="glass-panel" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 0, marginBottom: 32, overflow: "hidden", border: "1px solid rgba(255,255,255,0.08)" }}>
               {[
-                { label: "Critical", count: alerts.filter(a => a.severity === "critical").length, color: "#EF4444" },
+                { label: "Very High", count: alerts.filter(a => a.severity === "very_high").length, color: "#EF4444" },
                 { label: "High", count: alerts.filter(a => a.severity === "high").length, color: "#F97316" },
-                { label: "Moderate", count: alerts.filter(a => a.severity === "moderate").length, color: "#FDE047" },
-                { label: "Info", count: alerts.filter(a => a.severity === "info").length, color: "#60A5FA" },
               ].map((s, i) => (
-                <div key={s.label} style={{ padding: "20px", background: "rgba(0,0,0,0.3)", borderRight: i < 3 ? "1px solid rgba(255,255,255,0.05)" : "none", textAlign: "center" }}>
+                <div key={s.label} style={{ padding: "20px", background: "rgba(0,0,0,0.3)", borderRight: i < 1 ? "1px solid rgba(255,255,255,0.05)" : "none", textAlign: "center" }}>
                   <div style={{ fontFamily: "var(--font-heading)", fontSize: 32, fontWeight: 800, color: s.color, lineHeight: 1 }}>{s.count}</div>
                   <div style={{ fontFamily: "var(--font-condensed)", fontSize: 11, color: "#aaa", letterSpacing: "0.1em", textTransform: "uppercase", marginTop: 6 }}>{s.label}</div>
                 </div>
@@ -294,13 +276,28 @@ export default function AlertsPage() {
                 onMouseEnter={e => { if (filter !== f) { e.currentTarget.style.background = "rgba(40,40,40,0.6)"; e.currentTarget.style.color = "#fff"; } }}
                 onMouseLeave={e => { if (filter !== f) { e.currentTarget.style.background = "rgba(25,25,25,0.4)"; e.currentTarget.style.color = "#999"; } }}
                 >
-                  {f === "all" ? `All (${alerts.length})` : `${f} (${alerts.filter(a => a.severity === f).length})`}
+                  {f === "all" ? `All (${alerts.length})` : `${SEV_CONFIG[f].label} (${alerts.filter(a => a.severity === f).length})`}
                 </button>
               ))}
             </div>
 
             {/* Alert Cards */}
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {zoneCount === null && (
+                <div className="glass-panel" style={{ padding: "24px", fontFamily: "var(--font-body)", fontSize: 14, color: "#aaa", textAlign: "center" }}>
+                  <ServerWait />
+                </div>
+              )}
+              {zoneCount !== null && alerts.length > 0 && filtered.length === 0 && filter !== "all" && (
+                <div className="glass-panel" style={{ padding: "24px", fontFamily: "var(--font-body)", fontSize: 14, color: "#aaa", textAlign: "center" }}>
+                  No {filter === "very_high" ? "Very High" : "High"} alerts this hour.
+                </div>
+              )}
+              {zoneCount !== null && alerts.length === 0 && (
+                <div className="glass-panel" style={{ padding: "24px", fontFamily: "var(--font-body)", fontSize: 14, color: "#aaa", textAlign: "center" }}>
+                  No alerts predicted for this hour ({zoneCount} locations scored{zonesSample ? ", sample" : ""})
+                </div>
+              )}
               {filtered.map(alert => {
                 const cfg = SEV_CONFIG[alert.severity];
                 return (
@@ -384,7 +381,8 @@ export default function AlertsPage() {
             <div className="glass-panel" style={{ padding: "24px" }}>
               <div style={{ fontFamily: "var(--font-condensed)", fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#888", marginBottom: 16 }}>— System Status</div>
               {[
-                { label: "Alert Engine", value: "Active", color: "#22C55E" },
+                // From the last /compare result: real answer = Online, offline sample = Offline.
+                { label: "Backend", value: zoneCount === null ? "Checking…" : zonesSample ? "Offline (sample data)" : "Online", color: zoneCount === null ? "#888" : zonesSample ? "#FDE047" : "#22C55E" },
                 { label: "Data Feed", value: "Model predictions · polled every 10s", color: "#60A5FA" },
                 { label: "Zones Scored", value: zoneCount === null ? "—" : `${zoneCount}${zonesSample ? " (sample)" : ""}`, color: "#ccc" },
               ].map(s => (

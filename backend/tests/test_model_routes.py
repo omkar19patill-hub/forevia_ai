@@ -145,6 +145,15 @@ def check_heatmap_and_best_time():
     print("OK heatmap (Mon..Sun) and best-time (weekday/weekend) use the model")
 
 
+def check_crowd_label_boundaries():
+    cases = {29.9: "Low", 30: "Moderate", 54.9: "Moderate", 55: "High", 79.9: "High", 80: "Very High"}
+    for score, label in cases.items():
+        assert inference.crowd_label(score) == label, (score, inference.crowd_label(score))
+    for _, (label, score, _, _) in calls.values():  # predict_crowd's label comes from crowd_label
+        assert label == inference.crowd_label(score), (label, score)
+    print("OK crowd_label boundaries (29.9, 30, 54.9, 55, 79.9, 80)")
+
+
 app = FastAPI()
 app.include_router(routes.router)
 
@@ -153,3 +162,4 @@ if __name__ == "__main__":
     check_all_urls(datetime(2026, 12, 9, 9))   # Wednesday
     check_all_urls(datetime(2026, 12, 12, 9))  # Saturday
     check_heatmap_and_best_time()
+    check_crowd_label_boundaries()
