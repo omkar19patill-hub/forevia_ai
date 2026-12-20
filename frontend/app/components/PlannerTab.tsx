@@ -44,6 +44,7 @@ export default function PlannerTab() {
   const [heatmapData, setHeatmapData] = useState<number[][]>([]);
   const [modelInfo, setModelInfo] = useState<Record<string, number> | null>(null);
   const [modelInfoOffline, setModelInfoOffline] = useState(false);
+  const [compareOffline, setCompareOffline] = useState(false);
 
   const [loadingCompare, setLoadingCompare] = useState(false);
   const [loadingHeatmap, setLoadingHeatmap] = useState(false);
@@ -55,6 +56,7 @@ export default function PlannerTab() {
       try {
         const res = await api.getCompare(hour);
         setRankedLocations(res.ranked_locations);
+        setCompareOffline(Boolean(res.offline));
       } catch (err) {
         console.error("Failed to fetch compare data", err);
       } finally {
@@ -119,6 +121,7 @@ export default function PlannerTab() {
             <div>
               <h3 className="label-caps" style={{ margin: "0 0 4px", fontSize: 13, color: "var(--text-primary)" }}>
                 Station Vulnerability Index
+                {compareOffline && <span style={{ color: "var(--text-muted)" }}> · Offline / sample data</span>}
               </h3>
               <div style={{ fontSize: 11, color: "var(--text-muted)" }}>Ranking all tracked nodes</div>
             </div>

@@ -463,10 +463,11 @@ export default function DashboardPage() {
               <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 6, display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ width: 24, height: 2, background: "#555", display: "inline-block" }} /> Hourly Crowd Index
               </div>
-              <div style={{ fontFamily: "var(--font-heading)", fontSize: 20, fontWeight: 700, color: "#fff" }}>City-Wide Average (Today)</div>
+              <div style={{ fontFamily: "var(--font-heading)", fontSize: 20, fontWeight: 700, color: "#fff" }}>Generic Railway Location (Today)</div>
+              {/* /heatmap?location=Mumbai matches no real location, so the model scores a generic railway location in central Mumbai. */}
             </div>
             <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "#444", textAlign: "right" }}>
-              <div>Current: <span style={{ color: "var(--color-accent)" }}>{HOURLY_LABELS.indexOf(String(currentHour)) >= 0 ? Math.round(hourlyScores[HOURLY_LABELS.indexOf(String(currentHour))]) || "--" : "--"}%</span></div>
+              <div>Current: <span style={{ color: "var(--color-accent)" }}>{(() => { const s = hourlyScores[HOURLY_LABELS.indexOf(String(currentHour))]; return s === undefined ? "--" : `${Math.round(s)}%`; })()}</span></div>
               <div style={{ marginTop: 4 }}>Peak: {hourlyScores.length > 0 ? `${Math.max(...hourlyScores)}%` : "--"}</div>
               {hourlyOffline && <div style={{ marginTop: 4 }}>SAMPLE</div>}
             </div>

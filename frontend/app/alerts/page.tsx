@@ -381,7 +381,8 @@ export default function AlertsPage() {
             <div className="glass-panel" style={{ padding: "24px" }}>
               <div style={{ fontFamily: "var(--font-condensed)", fontSize: 11, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#888", marginBottom: 16 }}>— System Status</div>
               {[
-                { label: "Alert Engine", value: "Active", color: "#22C55E" },
+                // From the last /compare result: real answer = Online, offline sample = Offline.
+                { label: "Backend", value: zoneCount === null ? "Checking…" : zonesSample ? "Offline (sample data)" : "Online", color: zoneCount === null ? "#888" : zonesSample ? "#FDE047" : "#22C55E" },
                 { label: "Data Feed", value: "Model predictions · polled every 10s", color: "#60A5FA" },
                 { label: "Zones Scored", value: zoneCount === null ? "—" : `${zoneCount}${zonesSample ? " (sample)" : ""}`, color: "#ccc" },
               ].map(s => (
