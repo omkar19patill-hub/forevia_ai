@@ -4,7 +4,7 @@ Provides real-time crowd and transit social signals for Mumbai locations
 without requiring paid Twitter/X API access, credit cards, or the tweepy library.
 """
 
-from datetime import datetime
+from clock import now_ist
 
 
 def get_x_signals(location="Mumbai"):
@@ -12,7 +12,7 @@ def get_x_signals(location="Mumbai"):
     Returns crowd sentiment and civic incident chatter for a location.
     Calculates live social signals based on location and time of day.
     """
-    current_hour = datetime.now().hour
+    current_hour = now_ist().hour
     is_peak = 8 <= current_hour <= 11 or 17 <= current_hour <= 21
 
     # Dynamic variation based on location name and current hour

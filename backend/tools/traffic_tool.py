@@ -3,6 +3,7 @@ import requests
 import time
 from dotenv import load_dotenv
 from datetime import datetime
+from clock import now_ist
 
 load_dotenv()
 
@@ -83,11 +84,11 @@ def _get_tomtom_traffic(lat=19.0760, lon=72.8777, location_name="Mumbai"):
 
 def _get_fallback_tomtom_data(location_name):
     """Generate realistic TomTom fallback data based on location and time"""
-    h = datetime.now().hour
+    h = now_ist().hour
     
     # Peak hour detection
     is_peak = (8 <= h <= 11) or (17 <= h <= 20)
-    is_weekend = datetime.now().weekday() >= 5
+    is_weekend = now_ist().weekday() >= 5
     
     base_speed = 35 if is_weekend else (25 if is_peak else 30)
     free_flow = 45
