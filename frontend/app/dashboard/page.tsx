@@ -18,14 +18,14 @@ const NAV_LINKS = [
 ];
 
 const ZONE_DATA_BASE = [
-  { zone: "Western Railways", typeFilter: "railway", mode: "Railway", stations: 36, peak: "08:00–10:00", color: "#F97316", icon: "🚆" },
-  { zone: "Central Railways", typeFilter: "railway", mode: "Railway", stations: 31, peak: "07:30–09:30", color: "#EF4444", icon: "🚆" },
-  { zone: "Metro Line 1", typeFilter: "metro", mode: "Metro", stations: 12, peak: "09:00–11:00", color: "#818CF8", icon: "🚇" },
-  { zone: "Metro Line 2A", typeFilter: "metro", mode: "Metro", stations: 17, peak: "08:30–10:30", color: "#60A5FA", icon: "🚇" },
-  { zone: "BEST Bus Network", typeFilter: "bus_stop", mode: "Bus", stations: 520, peak: "07:00–09:00", color: "#34D399", icon: "🚌" },
-  { zone: "Auto/Cab Zones", typeFilter: "auto_zone", mode: "Auto", stations: 80, peak: "08:00–09:00", color: "#FDE047", icon: "🛺" },
-  { zone: "Harbour Line", typeFilter: "railway", mode: "Railway", stations: 22, peak: "08:00–10:00", color: "#F472B6", icon: "🚆" },
-  { zone: "Metro Line 7", typeFilter: "metro", mode: "Metro", stations: 13, peak: "09:30–11:00", color: "#A78BFA", icon: "🚇" },
+  { zone: "Western Railways", typeFilter: "railway", mode: "Railway", color: "#F97316", icon: "🚆" },
+  { zone: "Central Railways", typeFilter: "railway", mode: "Railway", color: "#EF4444", icon: "🚆" },
+  { zone: "Metro Line 1", typeFilter: "metro", mode: "Metro", color: "#818CF8", icon: "🚇" },
+  { zone: "Metro Line 2A", typeFilter: "metro", mode: "Metro", color: "#60A5FA", icon: "🚇" },
+  { zone: "BEST Bus Network", typeFilter: "bus_stop", mode: "Bus", color: "#34D399", icon: "🚌" },
+  { zone: "Auto/Cab Zones", typeFilter: "auto_zone", mode: "Auto", color: "#FDE047", icon: "🛺" },
+  { zone: "Harbour Line", typeFilter: "railway", mode: "Railway", color: "#F472B6", icon: "🚆" },
+  { zone: "Metro Line 7", typeFilter: "metro", mode: "Metro", color: "#A78BFA", icon: "🚇" },
 ];
 
 const HOURLY_LABELS = ["5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22"];
@@ -49,7 +49,8 @@ export default function DashboardPage() {
 
   // Dynamic state replacing static arrays
   // avgCrowd is null when /compare has no location of that type (shown as "--").
-  const [zonesData, setZonesData] = useState(ZONE_DATA_BASE.map(z => ({ ...z, avgCrowd: null as number | null })));
+  // scored = how many /compare locations have this zone's type.
+  const [zonesData, setZonesData] = useState(ZONE_DATA_BASE.map(z => ({ ...z, avgCrowd: null as number | null, scored: 0 })));
   const [zonesLoaded, setZonesLoaded] = useState(false); // false until the first /compare answer (or its offline sample)
   // Stats row, computed from /compare; null until it answers.
   const [compareStats, setCompareStats] = useState<{ scored: number; top: { location: string; crowd_score: number } | undefined; veryHigh: number; offline: boolean } | null>(null);
@@ -57,9 +58,8 @@ export default function DashboardPage() {
   const [hourlyScores, setHourlyScores] = useState<number[]>([]); // empty until /heatmap answers
   const [hourlyOffline, setHourlyOffline] = useState(false);
 
-  // Low crowd spots configuration
-  const LOW_CROWD_THRESHOLD = 40; // Configurable threshold for low crowd
-  const [lowCrowdSpots, setLowCrowdSpots] = useState<{ name: string; line: string; score: number; type: string }[]>([]);
+  // The 3 locations with the lowest predicted score this hour (no threshold).
+  const [quietest, setQuietest] = useState<{ name: string; line: string; score: number }[]>([]);
   const [safetyCache, setSafetyCache] = useState<Record<string, { grade: string; color: string; safety_score: number }>>({});
 
   useEffect(() => {
@@ -131,9 +131,9 @@ export default function DashboardPage() {
             const matched = locs.filter((l: any) => l.type === zb.typeFilter);
             if (matched.length > 0) {
               const avg = matched.reduce((sum: number, cur: any) => sum + cur.crowd_score, 0) / matched.length;
-              return { ...zb, avgCrowd: Math.round(avg) as number | null };
+              return { ...zb, avgCrowd: Math.round(avg) as number | null, scored: matched.length };
             }
-            return { ...zb, avgCrowd: null };
+            return { ...zb, avgCrowd: null, scored: 0 };
           });
           setZonesData(zones);
           setZonesLoaded(true);
@@ -144,12 +144,8 @@ export default function DashboardPage() {
             offline: Boolean(cd.offline),
           });
 
-          // Low crowd spots from these fresh zone averages (it used to read the defaults captured when /pulse polling started).
-          setLowCrowdSpots(zones
-            .filter((z): z is typeof z & { avgCrowd: number } => z.avgCrowd !== null && z.avgCrowd < LOW_CROWD_THRESHOLD)
-            .map(z => ({ name: z.zone, line: z.mode.toUpperCase(), score: z.avgCrowd, type: "low" }))
-            .sort((a, b) => a.score - b.score) // Lowest first
-            .slice(0, 5)); // Top 5 lowest
+          // ranked_locations is highest first, so the last 3 are the quietest (shown lowest first).
+          setQuietest(locs.slice(-3).reverse().map(l => ({ name: l.location, line: l.type.replace("_", " ").toUpperCase(), score: l.crowd_score })));
         }
 
         // Heatmap for hourly graph
@@ -335,7 +331,7 @@ export default function DashboardPage() {
                     <div>
                       <div style={{ fontSize: 20, marginBottom: 6 }}>{z.icon}</div>
                       <div style={{ fontFamily: "var(--font-heading)", fontSize: 14, fontWeight: 700, color: "#fff" }}>{z.zone}</div>
-                      <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, color: "#444", letterSpacing: "0.1em", textTransform: "uppercase", marginTop: 2 }}>{z.mode} · {z.stations} pts</div>
+                      <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, color: "#444", letterSpacing: "0.1em", textTransform: "uppercase", marginTop: 2 }}>{z.mode} · {z.scored} locations scored</div>
                     </div>
                     <div style={{ textAlign: "right" }}>
                       {z.avgCrowd === null ? (
@@ -363,8 +359,7 @@ export default function DashboardPage() {
                   <div style={{ height: 3, background: "#1e1e1e", borderRadius: 0, overflow: "hidden", marginBottom: 10 }}>
                     <div style={{ height: "100%", width: `${z.avgCrowd ?? 0}%`, background: z.color, transition: "width 1s ease" }} />
                   </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "#444" }}>Peak: {z.peak}</div>
+                  <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
                     <Link href="/commuter" style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "var(--color-accent)", textDecoration: "none", textTransform: "uppercase" }}>
                       Predict →
                     </Link>
@@ -376,33 +371,33 @@ export default function DashboardPage() {
 
           {/* Right Panel */}
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-            {/* Low Crowd Spots - Alternative Routes */}
+            {/* Quietest zones: the 3 lowest predicted scores from /compare */}
             <div style={{ background: "#111", border: "1px solid #1e1e1e" }}>
               <div style={{ padding: "16px 20px", borderBottom: "1px solid #1e1e1e", display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#22C55E", display: "inline-block", animation: "live-pulse 1.4s ease-in-out infinite" }} />
-                <span style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#666" }}>Low Crowd Alternatives (&lt;{LOW_CROWD_THRESHOLD}%){compareStats?.offline ? " · SAMPLE" : ""}</span>
+                <span style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#666" }}>Quietest Zones{compareStats?.offline ? " · SAMPLE" : ""}</span>
               </div>
               {!zonesLoaded ? (
                 <div style={{ padding: "20px", textAlign: "center", fontFamily: "var(--font-body)", fontSize: 13, color: "#666" }}><ServerWait /></div>
-              ) : lowCrowdSpots.length > 0 ? (
-                lowCrowdSpots.map((s, i) => (
-                  <div key={s.name} style={{ padding: "14px 20px", borderBottom: i < lowCrowdSpots.length - 1 ? "1px solid #1a1a1a" : "none", display: "flex", alignItems: "center", gap: 12 }}>
-                    <div style={{ fontFamily: "var(--font-heading)", fontSize: 13, fontWeight: 800, color: "#22C55E", width: 20 }}>●</div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontFamily: "var(--font-heading)", fontSize: 14, fontWeight: 700, color: "#fff" }}>{s.name}</div>
-                      <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, color: "#444", letterSpacing: "0.08em" }}>{s.line} · Alternative Route</div>
+              ) : quietest.length > 0 ? (
+                quietest.map((s, i) => {
+                  const lvl = crowdLevel(s.score);
+                  return (
+                    <div key={s.name} style={{ padding: "14px 20px", borderBottom: i < quietest.length - 1 ? "1px solid #1a1a1a" : "none", display: "flex", alignItems: "center", gap: 12 }}>
+                      <div style={{ fontFamily: "var(--font-heading)", fontSize: 13, fontWeight: 800, color: lvl.color, width: 20 }}>●</div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontFamily: "var(--font-heading)", fontSize: 14, fontWeight: 700, color: "#fff" }}>{s.name}</div>
+                        <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, color: "#444", letterSpacing: "0.08em" }}>{s.line}</div>
+                      </div>
+                      <div style={{ textAlign: "right" }}>
+                        <div style={{ fontFamily: "var(--font-heading)", fontSize: 16, fontWeight: 800, color: lvl.color }}>{s.score}%</div>
+                        <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: lvl.color }}>{lvl.level.toUpperCase()}</div>
+                      </div>
                     </div>
-                    <div style={{ textAlign: "right" }}>
-                      <div style={{ fontFamily: "var(--font-heading)", fontSize: 16, fontWeight: 800, color: "#22C55E" }}>{s.score}%</div>
-                      <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "#22C55E" }}>LOW</div>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               ) : (
-                <div style={{ padding: "20px", textAlign: "center" }}>
-                  <div style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "#666" }}>No low crowd spots available</div>
-                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "#444", marginTop: 4 }}>All zones predicted at {LOW_CROWD_THRESHOLD}% or above</div>
-                </div>
+                <div style={{ padding: "20px", textAlign: "center", fontFamily: "var(--font-body)", fontSize: 13, color: "#666" }}>No locations scored</div>
               )}
             </div>
 
