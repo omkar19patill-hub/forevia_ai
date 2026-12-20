@@ -1,6 +1,7 @@
 import os
 import requests
-from datetime import datetime, timedelta
+from datetime import timedelta
+from clock import now_ist
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -43,8 +44,8 @@ def get_events(lat: float = 19.0760, lon: float = 72.8777, radius_km: float = 10
         "location_around.origin": f"{lat},{lon}",
         "location_around.scale": f"{int(radius_km)}km",
         "category": "festivals,concerts,public-holidays,sports",
-        "active.gte": datetime.now().strftime("%Y-%m-%d"),
-        "active.lte": (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+        "active.gte": now_ist().strftime("%Y-%m-%d"),
+        "active.lte": (now_ist() + timedelta(days=1)).strftime("%Y-%m-%d")
     }
 
     try:

@@ -2,6 +2,7 @@ import os
 import random
 import asyncio
 from datetime import datetime
+from clock import now_ist
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 from agents.langgraph_flow import run_agent
@@ -29,7 +30,7 @@ WEEKEND = ["Saturday", "Sunday"]
 def _model_score(location: str, hour: int, meta: dict, day_name: str | None = None) -> int | None:
     """Crowd score 0-100 from the trained model, or None if it fails (caller falls back).
     day_name ("Monday".."Sunday") scores that day; None means today."""
-    day = day_name or datetime.now().strftime("%A")
+    day = day_name or now_ist().strftime("%A")
     is_weekend = 1 if day in WEEKEND else 0
     label, score, _, _ = predict_crowd(
         {"location": location, "hour": hour, "day_type": is_weekend}, meta, day_name
@@ -73,7 +74,7 @@ async def debug_signals(location: str, hour: int | None = None):
     from tools.x_tool import get_x_signals
     from tools.mumbai_context import get_location_metadata
     
-    now = datetime.now()
+    now = now_ist()
     h = hour if hour is not None else now.hour
     day_of_week = now.weekday()
     is_weekend = 1 if day_of_week >= 5 else 0
@@ -182,7 +183,7 @@ async def predict_detailed(location: str, hour: int | None = None):
     from tools.x_tool import get_x_signals
     from tools.mumbai_context import get_location_metadata
 
-    now = datetime.now()
+    now = now_ist()
     h = hour if hour is not None else now.hour
     is_weekend = 1 if now.weekday() >= 5 else 0
 
@@ -490,7 +491,7 @@ async def compare_locations(hour: int):
     import math
 
     # Determine current day type
-    now = datetime.now()
+    now = now_ist()
     is_weekend = now.weekday() >= 5  # Sat=5, Sun=6
 
     results = []
@@ -695,7 +696,7 @@ def _build_all_zone_scores(
     Uses the ML model where possible, falls back to heuristics.
     Optionally enriches with live weather signal.
     """
-    now = datetime.now()
+    now = now_ist()
     h = hour if hour is not None else now.hour
     is_weekend = now.weekday() >= 5
 
@@ -753,7 +754,7 @@ async def get_network_pulse():
     Uses real ML model predictions + live weather signal.
     Weights by ridership volume (railway 42%, metro 22%, bus 15%, etc.)
     """
-    now = datetime.now()
+    now = now_ist()
     zone_scores = _build_all_zone_scores(now.hour, use_live_weather=True)
     pulse_result = compute_network_pulse(zone_scores)
 
@@ -802,7 +803,7 @@ async def get_safety_score(location: str):
         }
 
     # 1. Crowd score
-    now = datetime.now()
+    now = now_ist()
     crowd_score = _model_score(location, now.hour, meta)
     if crowd_score is None:
         crowd_score = get_mock_crowd_score(
@@ -881,7 +882,7 @@ async def get_cascade(origin: str = "Dadar Station", score: int | None = None, h
 
     If score not supplied, it is computed from the ML model / heuristic.
     """
-    now = datetime.now()
+    now = now_ist()
     h = hour if hour is not None else now.hour
 
     if score is None:
@@ -919,7 +920,7 @@ async def get_all_cascades(hour: int | None = None):
     Run cascade propagation from all currently critical stations (score >= 80).
     Returns a city-wide view of which stations are about to be impacted.
     """
-    now = datetime.now()
+    now = now_ist()
     h = hour if hour is not None else now.hour
 
     zone_scores = _build_all_zone_scores(h, use_live_weather=True)

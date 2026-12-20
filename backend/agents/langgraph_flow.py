@@ -48,7 +48,8 @@ def parse_query_node(state: AgentState):
     """Parses natural language query into structured parameters and intent."""
     state["reasoning_trace"].append("🔍 Initializing agent: Parsing natural language query...")
     
-    from datetime import datetime, timedelta
+    from datetime import timedelta
+    from clock import now_ist
     from tools.mumbai_context import MUMBAI_LOCATIONS
 
     parser = JsonOutputParser()
@@ -107,7 +108,7 @@ def parse_query_node(state: AgentState):
             
         # Refine day_type if query mentions tomorrow
         if "tomorrow" in query_lower:
-            tomorrow = datetime.now() + timedelta(days=1)
+            tomorrow = now_ist() + timedelta(days=1)
             state["day_type"] = 1 if tomorrow.weekday() >= 5 else 0
             
         loc = state["location"]
@@ -399,8 +400,8 @@ def build_explanation_node(state: AgentState):
     )
 
     # Get current month for seasonal context
-    from datetime import datetime
-    current_month = datetime.now().month
+    from clock import now_ist
+    current_month = now_ist().month
     is_monsoon_season = current_month in [6, 7, 8, 9]
     is_summer = current_month in [3, 4, 5]
     is_winter = current_month in [11, 12, 1, 2]
@@ -640,7 +641,7 @@ def build_explanation_node(state: AgentState):
         season_note = "Summer season - outdoor spots peak in evenings"
     
     # Get all 10 ML feature values from the prediction context
-    day_name = datetime.now().strftime("%A")
+    day_name = now_ist().strftime("%A")
     
     # Get ACTUAL ML feature values that were fed into the model
     ml_features = state.get("ml_features", [])
@@ -671,7 +672,7 @@ def build_explanation_node(state: AgentState):
     else:
         # Fallback if ML features not available
         ml_features_text = "ML model features not available - using heuristic calculation"
-        day_of_week_val = datetime.now().weekday()
+        day_of_week_val = now_ist().weekday()
         hour_val = h
         is_weekend_val = is_weekend
         is_workday_val = 1 - is_weekend
@@ -849,7 +850,7 @@ def generate_suggestions_node(state: AgentState):
 
     state["reasoning_trace"].append("💡 Recommender Sub-Agent: Finding dynamic location-aware alternatives...")
 
-    from datetime import datetime
+    from clock import now_ist
     
     intent = str(state.get("intent") or "predict")
     loc = str(state.get("location") or "Mumbai")
@@ -867,7 +868,7 @@ def generate_suggestions_node(state: AgentState):
     # Get current day type
     dt_val = state.get("day_type", 0)
     is_weekend = 1 if isinstance(dt_val, str) and "weekend" in dt_val.lower() else (1 if str(dt_val) == "1" else 0)
-    day_name = datetime.now().strftime("%A")
+    day_name = now_ist().strftime("%A")
     
     # Get weather context
     weather = state.get("weather") or {}

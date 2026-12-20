@@ -127,8 +127,8 @@ async def crowd_stream(websocket: WebSocket):
 
             # Build zone data + pulse
             try:
-                from datetime import datetime as _dt
-                now = _dt.now()
+                from clock import now_ist
+                now = now_ist()
                 zones = _build_all_zone_scores(now.hour, use_live_weather=False)  # No weather for speed
                 pulse = compute_network_pulse(zones)
                 top5 = [{"location": z["location"], "score": z["crowd_score"], "type": z["type"]} for z in zones[:5]]
