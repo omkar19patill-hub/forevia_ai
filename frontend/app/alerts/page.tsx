@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuthGuard } from "../lib/useAuthGuard";
 import { supabase } from "../lib/supabaseClient";
-import { api } from "../lib/api";
+import { api, SLOW_SERVER_TIMEOUT_MS } from "../lib/api";
 import { crowdLevel } from "../lib/crowdLevel";
 import ServerWait from "../components/ServerWait";
 
@@ -75,7 +75,10 @@ export default function AlertsPage() {
 
   // Poll the backend's model predictions (/compare) every 10s
   useEffect(() => {
+    let inFlight = false; // skip a tick while the previous request is still running (Render cold start)
     const fetchAlerts = async () => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const hour = new Date().getHours();
         const data = await api.getCompare(hour);
@@ -118,7 +121,8 @@ export default function AlertsPage() {
             .select("*")
             .eq("active", true)
             .order("created_at", { ascending: false })
-            .limit(10);
+            .limit(10)
+            .abortSignal(AbortSignal.timeout(SLOW_SERVER_TIMEOUT_MS)); // never hang, so inFlight is always released
             
           if (dbData) {
             userAlerts = dbData.map((d: any) => ({
@@ -146,6 +150,8 @@ export default function AlertsPage() {
         setZonesSample(Boolean(data.offline));
       } catch (err) {
         console.error("Failed to fetch alerts:", err);
+      } finally {
+        inFlight = false;
       }
     };
     

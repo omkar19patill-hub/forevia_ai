@@ -81,7 +81,10 @@ export default function DashboardPage() {
   // Poll /pulse every 15s via REST
   useEffect(() => {
     if (isLoading) return;
+    let inFlight = false; // skip a tick while the previous request is still running (Render cold start)
     const fetchPulse = async () => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const d = await api.getPulse();
         if (d) {
@@ -115,7 +118,9 @@ export default function DashboardPage() {
           }
           setPulseLoading(false);
         }
-      } catch { /* backend offline */ }
+      } catch { /* backend offline */ } finally {
+        inFlight = false;
+      }
     };
     fetchPulse();
     const iv = setInterval(fetchPulse, 15000);
