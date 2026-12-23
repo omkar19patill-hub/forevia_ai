@@ -39,7 +39,7 @@ def get_tomtom_incidents(lat=19.0760, lon=72.8777, radius=5000):
             
         return {"incidents": incidents, "count": len(incidents), "source": "live"}
     except Exception as e:
-        print(f"TomTom API Error: {e}")
+        print(f"TomTom API Error: {type(e).__name__}")
         return {"incidents": [], "source": "error"}
 
 def get_tomtom_flow(lat=19.0760, lon=72.8777):
@@ -71,7 +71,7 @@ def get_tomtom_flow(lat=19.0760, lon=72.8777):
             "source": "live"
         }
     except Exception as e:
-        print(f"TomTom Flow Error: {e}")
+        print(f"TomTom Flow Error: {type(e).__name__}")
         return {"flow": "normal", "source": "error"}
 
 if __name__ == "__main__":

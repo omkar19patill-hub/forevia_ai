@@ -58,7 +58,7 @@ def get_aqi(city="Mumbai", state="Maharashtra", country="India"):
             "source": "live"
         }
     except Exception as e:
-        print(f"AQI API Error: {e}")
+        print(f"AQI API Error: {type(e).__name__}")
         return _get_dynamic_aqi(city)
 
 if __name__ == "__main__":

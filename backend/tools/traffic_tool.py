@@ -79,7 +79,7 @@ def _get_tomtom_traffic(lat=19.0760, lon=72.8777, location_name="Mumbai"):
         else:
             return _get_fallback_tomtom_data(location_name)
     except Exception as e:
-        print(f"TomTom API Error: {e}")
+        print(f"TomTom API Error: {type(e).__name__}")
         return _get_fallback_tomtom_data(location_name)
 
 def _get_fallback_tomtom_data(location_name):
@@ -173,7 +173,7 @@ def _fetch_traffic(origin, destination, ttl_hash):
             "source": "live"
         }
     except Exception as e:
-        print(f"Traffic API Error: {e}")
+        print(f"Traffic API Error: {type(e).__name__}")
         return _get_dynamic_traffic(origin, destination)
 
 def get_traffic(origin="Andheri Station", destination="Dadar Station", lat=None, lon=None, location_name=None):

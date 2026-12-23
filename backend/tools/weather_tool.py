@@ -67,7 +67,7 @@ def _fetch_weather(lat, lon, ttl_hash):
             "source": "live"
         }
     except Exception as e:
-        print(f"Weather API Error: {e}")
+        print(f"Weather API Error: {type(e).__name__}")
         return _get_dynamic_fallback(lat, lon)
 
 def get_weather(lat=19.0760, lon=72.8777, city=None, location=None):

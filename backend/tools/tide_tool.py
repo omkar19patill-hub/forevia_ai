@@ -67,7 +67,7 @@ def get_tides(location="Juhu Beach"):
             "source": "live"
         }
     except Exception as e:
-        print(f"Tide API Error: {e}")
+        print(f"Tide API Error: {type(e).__name__}")
         return _get_dynamic_tides(location)
 
 def get_tide_height(lat: float = 19.0760, lon: float = 72.8777) -> float:

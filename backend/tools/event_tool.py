@@ -63,7 +63,7 @@ def get_events(lat: float = 19.0760, lon: float = 72.8777, radius_km: float = 10
         
         return events if events else _get_dynamic_events()
     except Exception as e:
-        print(f"Event API Error: {e}")
+        print(f"Event API Error: {type(e).__name__}")
         return _get_dynamic_events()
 
 if __name__ == "__main__":
