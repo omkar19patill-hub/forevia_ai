@@ -99,7 +99,7 @@ class UnifiedSmartChatModel(BaseChatModel):
     with zero-dependency fallback for standalone operation without API keys.
     """
     temperature: float = 0.3
-    max_tokens: int = 512
+    max_tokens: int = 2048  # reasoning models spend this on hidden thinking before they answer
 
     def _generate_fallback(self, prompt_text: str) -> str:
         """Intelligent heuristic synthesizer when API key is missing or offline."""
@@ -232,12 +232,17 @@ class UnifiedSmartChatModel(BaseChatModel):
                 resp = requests.post(endpoint, json=body, headers=cfg["headers"], timeout=25)
                 if resp.status_code == 200:
                     data = resp.json()
-                    content = data["choices"][0]["message"]["content"]
-                    return ChatResult(generations=[ChatGeneration(message=AIMessage(content=content))])
+                    choice = data["choices"][0]
+                    content = choice["message"].get("content")
+                    if content and content.strip():
+                        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=content))])
+                    print(f"[LLM Warning] {cfg['provider']} returned empty content (model={data.get('model', cfg['model'])}, finish_reason={choice.get('finish_reason')}). Falling back to heuristics.")
                 else:
-                    print(f"[LLM Warning] {cfg['provider']} returned HTTP {resp.status_code}: {resp.text[:120]}. Falling back to heuristics.")
+                    detail = resp.text.replace(cfg["api_key"], "***")[:120]
+                    print(f"[LLM Warning] {cfg['provider']} returned HTTP {resp.status_code}: {detail}. Falling back to heuristics.")
             except Exception as e:
-                print(f"[LLM Warning] Connection error calling {cfg['provider']}: {e}. Falling back to heuristics.")
+                # Type only: requests puts the Authorization header in some error messages
+                print(f"[LLM Warning] {type(e).__name__} calling {cfg['provider']}. Falling back to heuristics.")
 
         # Fallback to deterministic Mumbai intelligence engine
         fallback_content = self._generate_fallback(full_text)
