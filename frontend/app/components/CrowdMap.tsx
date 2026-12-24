@@ -61,6 +61,7 @@ export default function CrowdMap({ pins, selectedName, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersRef = useRef<{ pin: CrowdPin; marker: L.Marker }[]>([]);
+  const fittedRef = useRef(false);
 
   // Create the map once. The cleanup lets strict mode's second run reuse the container.
   useEffect(() => {
@@ -75,6 +76,7 @@ export default function CrowdMap({ pins, selectedName, onSelect }: Props) {
     return () => {
       map.remove();
       mapRef.current = null;
+      fittedRef.current = false;
     };
   }, []);
 
@@ -86,10 +88,8 @@ export default function CrowdMap({ pins, selectedName, onSelect }: Props) {
     markersRef.current = pins.map((pin) => {
       const marker = L.marker([pin.lat, pin.lng], {
         icon: dotIcon(pin, false),
-        title: `${pin.name}: ${pin.crowd_score} / 100, ${pin.label}`,
       })
         .bindTooltip(labelCard(pin), {
-          permanent: true,
           direction: "top",
           offset: [0, -(dotSize(pin, false) / 2 + 2)],
           opacity: 1,
@@ -101,19 +101,42 @@ export default function CrowdMap({ pins, selectedName, onSelect }: Props) {
           if (e.originalEvent.key === "Enter" || e.originalEvent.key === " ") onSelect(pin.name);
         })
         .addTo(group);
+      // Not `title`: the browser would show its own tooltip on top of the label.
+      marker.getElement()?.setAttribute("aria-label", `${pin.name}: ${pin.crowd_score} / 100, ${pin.label}`);
       return { pin, marker };
     });
+    // Fit once, so the 90-second refresh does not undo the user's pan and zoom.
+    if (pins.length > 0 && !fittedRef.current) {
+      map.fitBounds(L.latLngBounds(pins.map((p) => [p.lat, p.lng])), { padding: [40, 40], animate: false });
+      fittedRef.current = true;
+    }
     return () => {
       group.remove();
       markersRef.current = [];
     };
   }, [pins, onSelect]);
 
-  // Selection only swaps icons. setIcon keeps the element, so keyboard focus is not lost.
+  // Leaflet opens labels on hover and focus. This also keeps the selected marker's label open.
+  // setIcon keeps the element, so keyboard focus is not lost.
   useEffect(() => {
-    for (const { pin, marker } of markersRef.current) {
-      marker.setIcon(dotIcon(pin, pin.name === selectedName));
-    }
+    const cleanups = markersRef.current.map(({ pin, marker }) => {
+      const selected = pin.name === selectedName;
+      marker.setIcon(dotIcon(pin, selected));
+      const el = marker.getElement();
+      const syncLabel = () => {
+        if (selected || el?.matches(":hover, :focus-visible")) marker.openTooltip();
+        else marker.closeTooltip();
+      };
+      syncLabel();
+      // These run after Leaflet's own handlers, which always close the label.
+      marker.on("mouseout", syncLabel);
+      el?.addEventListener("blur", syncLabel);
+      return () => {
+        marker.off("mouseout", syncLabel);
+        el?.removeEventListener("blur", syncLabel);
+      };
+    });
+    return () => cleanups.forEach((cleanup) => cleanup());
   }, [pins, onSelect, selectedName]);
 
   return (
