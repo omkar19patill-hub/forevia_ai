@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuthGuard } from "../lib/useAuthGuard";
 import { supabase } from "../lib/supabaseClient";
-import { api, SLOW_SERVER_TIMEOUT_MS } from "../lib/api";
+import { api, FALLBACK_LABEL, SLOW_SERVER_TIMEOUT_MS } from "../lib/api";
 import { crowdLevel } from "../lib/crowdLevel";
 import ServerWait from "../components/ServerWait";
 
@@ -59,6 +59,7 @@ export default function AlertsPage() {
   const [userReport, setUserReport] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [reportSaved, setReportSaved] = useState(false);
+  const [reportFallback, setReportFallback] = useState(false);
   // Number of locations /compare returned (null until the first fetch); sample when the fallback was used.
   const [zoneCount, setZoneCount] = useState<number | null>(null);
   const [zonesSample, setZonesSample] = useState(false);
@@ -167,15 +168,21 @@ export default function AlertsPage() {
   const handleReport = async () => {
     if (!userReport) return;
     let saved = false;
+    let isFallback = true;
     try {
       const aiData = await api.postReportAI(userReport);
+      isFallback = aiData?.source !== "llm";
       if (aiData && aiData.status === "success") {
         // The crowd_alerts table is not in supabase_setup.sql, so this normally fails; report it honestly.
-        const { error } = await supabase.from("crowd_alerts").insert([aiData.data]);
+        const { error } = await supabase.from("crowd_alerts").insert([
+          // The label goes in the title because the table has no source column.
+          isFallback ? { ...aiData.data, title: `${aiData.data.title} · ${FALLBACK_LABEL}` } : aiData.data,
+        ]);
         saved = !error;
       }
     } catch { /* ignore */ }
     setReportSaved(saved);
+    setReportFallback(isFallback);
     setSubmitted(true);
     setTimeout(() => setSubmitted(false), 3000);
     setUserReport("");
@@ -369,6 +376,7 @@ export default function AlertsPage() {
               {submitted ? (
                 <div style={{ padding: "14px 16px", background: reportSaved ? "rgba(34,197,94,0.15)" : "rgba(253,224,71,0.1)", border: `1px solid ${reportSaved ? "rgba(34,197,94,0.3)" : "rgba(253,224,71,0.3)"}`, borderRadius: 8, fontFamily: "var(--font-condensed)", fontSize: 13, color: reportSaved ? "#22C55E" : "#FDE047", letterSpacing: "0.08em", textAlign: "center", fontWeight: 700 }}>
                   {reportSaved ? "✓ Report saved" : "Report analyzed but not saved (reports table not set up)"}
+                  {reportFallback && ` · ${FALLBACK_LABEL}`}
                 </div>
               ) : (
                 <button onClick={handleReport} disabled={!userReport} style={{ width: "100%", padding: "14px", background: userReport ? "var(--color-accent)" : "rgba(255,255,255,0.05)", border: "none", borderRadius: 8, color: userReport ? "#000" : "#666", fontFamily: "var(--font-condensed)", fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", cursor: userReport ? "pointer" : "not-allowed", transition: "all 0.2s" }}>

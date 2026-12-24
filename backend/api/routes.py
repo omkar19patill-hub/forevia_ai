@@ -404,9 +404,9 @@ async def parse_report_ai(req: ReportAIRequest):
         "Output ONLY raw JSON format, NO markdown blocks."
     )
 
-    chain = prompt | llm | parser
     try:
-        result = chain.invoke({"text": req.text})
+        msg = (prompt | llm).invoke({"text": req.text})
+        result = parser.invoke(msg)
         
         # Enforce exact severity string matching and bound crowd int
         severity = str(result.get("severity", "moderate")).lower()
@@ -421,6 +421,7 @@ async def parse_report_ai(req: ReportAIRequest):
             
         return {
             "status": "success",
+            "source": msg.response_metadata["source"],
             "data": {
                 "location": result.get("location", "Mumbai"),
                 "mode": result.get("mode", "Transit"),
@@ -435,6 +436,7 @@ async def parse_report_ai(req: ReportAIRequest):
         is_crit = any(w in req.text.lower() for w in ["stampede", "crush", "danger", "massive", "huge", "chaos"])
         return {
             "status": "fallback",
+            "source": "fallback",
             "data": {
                 "location": "Dadar Station",
                 "mode": "Railway",

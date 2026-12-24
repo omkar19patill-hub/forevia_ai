@@ -36,6 +36,8 @@ class AgentState(TypedDict):
     confidence: Optional[float]
     reasons: Optional[List[str]]
     suggestions: Optional[List[str]]
+    reasons_source: Optional[str]  # 'llm' or 'fallback'
+    suggestions_source: Optional[str]  # 'llm' or 'fallback'
     reasoning_trace: List[str]
     # LangGraph drops any key that is not declared here
     ml_features: Optional[list]
@@ -776,7 +778,7 @@ def build_explanation_node(state: AgentState):
         "Output EXACTLY 4-5 bullet points starting with emojis (🔴 🟡 🟢 🔵 🟣)."
     )
     
-    chain = prompt | llm | StrOutputParser()
+    chain = prompt | llm  # no parser: it would drop the message's source tag
     
     # Determine impact descriptions
     weekend_impact = "Leisure patterns apply" if is_weekend else "Commuter patterns apply"
@@ -786,7 +788,7 @@ def build_explanation_node(state: AgentState):
     area_type = "Transit" if loc_type in ("railway", "metro", "bus_stop") else "Commercial" if loc_type in ("mall", "office_zone") else "Recreational" if loc_type in ("beach", "tourism") else "Mixed"
 
     try:
-        resp = chain.invoke({
+        msg = chain.invoke({
             "loc": loc,
             "loc_type": loc_type,
             "spot_narrative": spot_narrative,
@@ -826,9 +828,12 @@ def build_explanation_node(state: AgentState):
             "best_times": ", ".join(crowd_pattern.get("best_times", [])) if crowd_pattern.get("best_times") else "See rush hour patterns",
             "crowd_notes": crowd_pattern.get("note", "No special notes")
         })
+        resp = msg.content
+        state["reasons_source"] = msg.response_metadata["source"]
         state["reasons"] = [b.strip("- ").strip() for b in resp.split("\n") if b.strip() and not b.startswith(("REQUIREMENTS", "Output", "1.", "2.", "3.", "4.", "5.", "6."))]
     except Exception as e:
         print(f"Synthesize prediction warning: {e}")
+        state["reasons_source"] = "fallback"
         state["reasons"] = [
             f"🔴 Rush Hour Pattern: Peak suburban commuter volume active during scheduled hour window (Feature #2).",
             f"🟡 Station Hierarchy: Primary {loc_type} node with a busy baseline for this area type (Features #6 & #7).",
@@ -977,7 +982,7 @@ def generate_suggestions_node(state: AgentState):
         "Output 2-3 numbered suggestions (1️⃣ 2️⃣ 3️⃣) only."
     )
     
-    chain = prompt | llm | StrOutputParser()
+    chain = prompt | llm  # no parser: it would drop the message's source tag
     
     # Calculate nearby_events for this function (5km radius)
     from tools.mumbai_context import calculate_distance, get_location_metadata
@@ -1021,8 +1026,9 @@ def generate_suggestions_node(state: AgentState):
     events_summary = f"{len(nearby_events)} events within 5km" if nearby_events else "No events within 5km"
     
     suggestions = []
+    state["suggestions_source"] = "fallback"
     try:
-        resp = chain.invoke({
+        msg = chain.invoke({
             "verified_block": verified_block,
             "loc": loc,
             "loc_type": loc_type,
@@ -1048,6 +1054,7 @@ def generate_suggestions_node(state: AgentState):
         })
         
         # Clean up and parse suggestions
+        resp = msg.content
         for line in resp.split("\n"):
             line = line.strip()
             # Look for numbered suggestions with emojis or numbers
@@ -1060,6 +1067,8 @@ def generate_suggestions_node(state: AgentState):
                         clean = clean[len(prefix):].strip()
                 if clean and len(clean) > 15:
                     suggestions.append(clean)
+        if suggestions:
+            state["suggestions_source"] = msg.response_metadata["source"]
     except Exception as e:
         print(f"Generate suggestions warning: {e}")
     

@@ -235,7 +235,7 @@ class UnifiedSmartChatModel(BaseChatModel):
                     choice = data["choices"][0]
                     content = choice["message"].get("content")
                     if content and content.strip():
-                        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=content))])
+                        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=content, response_metadata={"source": "llm"}))])
                     print(f"[LLM Warning] {cfg['provider']} returned empty content (model={data.get('model', cfg['model'])}, finish_reason={choice.get('finish_reason')}). Falling back to heuristics.")
                 else:
                     detail = resp.text.replace(cfg["api_key"], "***")[:120]
@@ -246,7 +246,7 @@ class UnifiedSmartChatModel(BaseChatModel):
 
         # Fallback to deterministic Mumbai intelligence engine
         fallback_content = self._generate_fallback(full_text)
-        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=fallback_content))])
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=fallback_content, response_metadata={"source": "fallback"}))])
 
     @property
     def _llm_type(self) -> str:

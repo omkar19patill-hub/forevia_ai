@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, Fragment } from "react";
-import { api, QueryResponse, BestTimeSlot } from "../lib/api";
+import { api, FALLBACK_LABEL, QueryResponse, BestTimeSlot } from "../lib/api";
 import { supabase } from "../lib/supabaseClient";
 
 /* ═══════════════════════════════════════════════════
@@ -89,7 +89,7 @@ const AGENT_STEPS = [
   { id: "parse", label: "PARSE & LOCATE", detail: "NLP · Zone Registry", icon: "✓" },
   { id: "signals", label: "GATHER SIGNALS", detail: "Weather · Traffic · AQI", icon: "✓" },
   { id: "model", label: "RUN ML MODEL", detail: "Random Forest · 10 Features", icon: "✓" },
-  { id: "insights", label: "GENERATE INSIGHTS", detail: "Llama 3.1 · OpenRouter", icon: "✓" },
+  { id: "insights", label: "GENERATE INSIGHTS", detail: "Reasons · Recommendations", icon: "✓" },
   { id: "done", label: "ANALYSIS READY", detail: "Results Compiled", icon: "✓" },
 ];
 
@@ -885,7 +885,7 @@ export default function CommuterTab() {
                   </span>
                 </div>
                 <span style={{ fontFamily: "var(--font-mono)", fontSize: 9, color: "rgba(255,255,255,0.3)", letterSpacing: "0.1em" }}>
-                  LangGraph · Llama 3.1 · FastAPI
+                  LangGraph · FastAPI
                 </span>
               </div>
 
@@ -1012,10 +1012,10 @@ export default function CommuterTab() {
                     </div>
                   )}
 
-                  {/* AI Reasons */}
+                  {/* Reasons */}
                   {result.reasons?.length > 0 && (
                     <div style={{ background: "var(--black)", border: "1px solid var(--line-dark)", padding: "18px 20px" }}>
-                      <div className="ct-overline" style={{ marginBottom: 12 }}>AI Analysis</div>
+                      <div className="ct-overline" style={{ marginBottom: 12 }}>{result.reasons_source === "llm" ? "AI Analysis" : FALLBACK_LABEL}</div>
                       <div>
                         {result.reasons.map((r: string, i: number) => (
                           <div key={i} className="ct-reason-item">
@@ -1033,7 +1033,9 @@ export default function CommuterTab() {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                 {result.suggestions?.length > 0 && (
                   <div className="ct-panel slide-up" style={{ padding: "24px 28px", animationDelay: "0.05s" }}>
-                    <div className="ct-mono-label" style={{ marginBottom: 16 }}>Recommendations</div>
+                    <div className="ct-mono-label" style={{ marginBottom: 16 }}>
+                      Recommendations{result.suggestions_source !== "llm" && ` · ${FALLBACK_LABEL}`}
+                    </div>
                     <div>
                       {result.suggestions.map((s: string, i: number) => (
                         <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderBottom: i < result.suggestions.length - 1 ? "1px solid var(--line)" : "none" }}>
