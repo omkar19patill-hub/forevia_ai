@@ -61,7 +61,6 @@ WORLD_TIDES_API_KEY=
 PREDICT_HQ_API_KEY=
 AIRVISUAL_API_KEY=
 NEXT_PUBLIC_API_URL=http://localhost:5000
-NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=
 ```
 
 ### 2. Backend
@@ -112,6 +111,6 @@ cd backend
 1. In Vercel, import this repository and set **Root Directory = `frontend`**. The framework is Next.js.
 2. Set these env vars:
    - `NEXT_PUBLIC_API_URL`: your Render URL, for example `https://<your-service>.onrender.com`, with no trailing slash. **Required:** the build fails without it.
-   - `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`: a browser key restricted to your Vercel domain. Without it the map page shows no map. Do not set `GOOGLE_MAPS_API_KEY` on Vercel.
+   - The map page uses OpenStreetMap and needs no key. Do not set `GOOGLE_MAPS_API_KEY` on Vercel.
    - Optional, for Supabase login: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
 3. `NEXT_PUBLIC_` values are built into the site, so redeploy after you change one.
