@@ -11,7 +11,7 @@ ForeVia AI predicts how crowded places in Mumbai will be (railway stations, beac
 - **Weather is context only.** The model's weather feature comes from the month (for example monsoon months), not from today's live weather. Live weather is shown to the AI agent as extra context.
 - **Public holidays are always "no"** for now, because there is no holiday calendar yet.
 - **Live traffic adjustment:** in the chat answer, the score is nudged up or down by live traffic data. The dashboard charts (heatmap, best time) show the plain model score, so the two can differ by a few points.
-- **Some tools return stand-in data.** Weather, traffic, tides, events and air quality call real APIs when their keys are set. When a key is missing or the API fails, the tool returns generated stand-in values instead. Social (X) signals are always generated; no X API is called.
+- **Some tools return stand-in data.** Weather, traffic, tides and air quality call real APIs when their keys are set. When a key is missing or the API fails, the tool returns generated stand-in values instead, which the app labels "Sample data" and keeps out of the AI prompt. Events come only from the real API; without a key there are none. Social (X) signals are always generated; no X API is called.
 - **The AI explanation needs an LLM key.** With `OPENROUTER_API_KEY` (or `GROQ_API_KEY` / `GEMINI_API_KEY`) the agent writes the explanation. Without one, it uses a built-in template.
 - **Login is demo-only.** Without Supabase, accounts are kept in server memory and disappear on restart. With Supabase, passwords are stored as plain text. Do not use a real password.
 

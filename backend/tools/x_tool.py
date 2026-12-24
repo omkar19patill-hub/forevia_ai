@@ -1,7 +1,7 @@
 """
 Civic & Social Signals Tool
-Provides real-time crowd and transit social signals for Mumbai locations
-without requiring paid Twitter/X API access, credit cards, or the tweepy library.
+Generates simulated crowd and transit social signals for Mumbai locations.
+No X/Twitter API is called.
 """
 
 from clock import now_ist
@@ -9,8 +9,8 @@ from clock import now_ist
 
 def get_x_signals(location="Mumbai"):
     """
-    Returns crowd sentiment and civic incident chatter for a location.
-    Calculates live social signals based on location and time of day.
+    Returns simulated crowd sentiment and report counts for a location,
+    generated from its name and the time of day.
     """
     current_hour = now_ist().hour
     is_peak = 8 <= current_hour <= 11 or 17 <= current_hour <= 21
@@ -27,7 +27,8 @@ def get_x_signals(location="Mumbai"):
     return {
         "sentiment": sentiment,
         "recent_reports": reports,
-        "status": "Live Civic Pulse"
+        "status": "Simulated",
+        "source": "simulated"
     }
 
 

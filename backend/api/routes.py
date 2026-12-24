@@ -136,7 +136,7 @@ async def debug_signals(location: str, hour: int | None = None):
         "tide_level": {"value": tides.get("tide_level", "N/A"), "label": "Tide Level", "source": "WorldTides API", "raw": tides},
         "tide_height": {"value": tides.get("height", 1.5), "label": "Tide Height (m)", "source": "WorldTides API", "raw": f"{tides.get('height', 1.5)}m"},
         "active_events_count": {"value": len(events) if isinstance(events, list) else 0, "label": "Active Events Nearby", "source": "PredictHQ API", "raw": events},
-        "social_sentiment": {"value": social.get("sentiment", "Neutral"), "label": "Social Sentiment", "source": "X/Twitter API", "raw": social},
+        "social_sentiment": {"value": social.get("sentiment", "Neutral"), "label": "Social Sentiment", "source": "Simulated", "raw": social},
     }
     
     return {
@@ -156,7 +156,7 @@ async def debug_signals(location: str, hour: int | None = None):
             "tides": "WorldTides API" if tides.get("height") else "Fallback/Simulated",
             "events": "PredictHQ API" if isinstance(events, list) and len(events) > 0 else "No data/Fallback",
             "aqi": "AirVisual API" if aqi.get("aqi") != 85 else "Fallback/Simulated",
-            "social": "X/Twitter API" if not social.get("status", "").startswith("Error") else "Fallback/Simulated"
+            "social": "Fallback/Simulated"
         }
     }
 
@@ -205,13 +205,13 @@ async def predict_detailed(location: str, hour: int | None = None):
     tides_source = tides.get("source", "N/A")
     
     events = get_events()
-    events_source = "live" if isinstance(events, list) and len(events) > 0 and events[0].get("name") != "Regular Mumbai Commute" else "simulated"
+    events_source = "live" if events else "none"
     
     aqi = get_aqi()
     aqi_source = aqi.get("source", "simulated")
     
     social = get_x_signals(location=location)
-    social_source = "live" if "Live" in social.get("status", "") else "simulated"
+    social_source = "simulated"
     
     # Run the trained model; it also returns the 10 encoded values it was given
     label, ml_score, ml_features, ml_confidence = predict_crowd(
