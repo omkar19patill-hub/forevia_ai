@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { APIProvider, Map, AdvancedMarker } from "@vis.gl/react-google-maps";
 import { useAuthGuard } from "../lib/useAuthGuard";
 import { api } from "../lib/api";
 import { crowdLevel, type CrowdLevel } from "../lib/crowdLevel";
 import ServerWait from "../components/ServerWait";
 
+// Leaflet needs `window`, so the map is loaded in the browser only.
+const CrowdMap = dynamic(() => import("../components/CrowdMap"), { ssr: false });
 
 // ── Types ──────────────────────────────────────────────────────
 type LocationPoint = {
@@ -38,22 +40,6 @@ const TYPE_ICON: Record<string, string> = {
   transit_hub: "🚌", hospital: "🏥"
 };
 
-// ── Google Maps dark style ─────────────────────────────────────
-const DARK_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#0d1117" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#0d1117" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#4B5472" }] },
-  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#1e2a3b" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#1e2a45" }] },
-  { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#374661" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#1a3a5c" }] },
-  { featureType: "transit", elementType: "geometry", stylers: [{ color: "#172035" }] },
-  { featureType: "transit.station", elementType: "labels.text.fill", stylers: [{ color: "#9CA3B8" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#060d18" }] },
-  { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#1e2a45" }] },
-  { featureType: "poi", stylers: [{ visibility: "off" }] },
-];
-
 // ── Page Component ─────────────────────────────────────────────
 export default function MumbaiMapPage() {
   const { isLoading: authLoading } = useAuthGuard();
@@ -65,8 +51,15 @@ export default function MumbaiMapPage() {
   const [lastUpdated, setLastUpdated] = useState("");
   const [isSample, setIsSample] = useState(false);
 
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "";
-
+  // Memoized because the clock re-renders this page every second.
+  const pins = useMemo(
+    () => locations.map((loc) => ({ ...loc, ...getMeta(loc.crowd_score), icon: TYPE_ICON[loc.type] ?? "📍" })),
+    [locations],
+  );
+  const toggleSelected = useCallback(
+    (name: string) => setSelected((cur) => (cur?.name === name ? null : locations.find((l) => l.name === name) ?? null)),
+    [locations],
+  );
 
   // ── Clock ────────────────────────────────────────────────────
   useEffect(() => {
@@ -218,58 +211,7 @@ export default function MumbaiMapPage() {
             </div>
           )}
 
-          {apiKey ? (
-            <APIProvider apiKey={apiKey}>
-              <Map
-                mapId="FOREVIA-dark"
-                defaultCenter={{ lat: 19.0500, lng: 72.8777 }}
-                defaultZoom={12}
-                gestureHandling="greedy"
-                disableDefaultUI={false}
-                style={{ width: "100%", height: "100%" }}
-              >
-                {locations.map((loc) => {
-                  const m = getMeta(loc.crowd_score);
-                  const isSel = selected?.name === loc.name;
-                  const dotSize = loc.crowd_score > 75 ? 18 : loc.crowd_score > 50 ? 14 : 11;
-
-                  return (
-                    <AdvancedMarker
-                      key={loc.name}
-                      position={{ lat: loc.lat, lng: loc.lng }}
-                      onClick={() => setSelected(isSel ? null : loc)}
-                    >
-                      <div style={{ position: "relative", cursor: "pointer" }}>
-                        {/* Pulsing glow ring for high crowd */}
-                        {loc.crowd_score >= 60 && (
-                          <div style={{ position: "absolute", inset: -12, borderRadius: "50%", background: m.glow, filter: "blur(6px)", animation: "live-pulse 2s ease-in-out infinite" }} />
-                        )}
-                        {/* Dot */}
-                        <div style={{ width: isSel ? 22 : dotSize, height: isSel ? 22 : dotSize, borderRadius: "50%", background: m.color, border: `2.5px solid ${isSel ? "#fff" : "#080C15"}`, boxShadow: `0 0 ${isSel ? 22 : 8}px ${m.glow}`, transition: "all 220ms ease", position: "relative", zIndex: 2 }} />
-
-                        {/* Floating label card */}
-                        <div style={{ position: "absolute", bottom: "calc(100% + 8px)", left: "50%", transform: "translateX(-50%)", background: "rgba(8,12,21,0.92)", border: `0.5px solid ${m.color}`, borderRadius: 6, padding: "4px 8px", whiteSpace: "nowrap", pointerEvents: "none", zIndex: 10 }}>
-                          <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 11, fontWeight: 700, color: "#F0EEE8" }}>
-                            {TYPE_ICON[loc.type] ?? "📍"} {loc.name}
-                          </div>
-                          <div style={{ display: "flex", gap: 5, alignItems: "center", marginTop: 1 }}>
-                            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: m.color, fontWeight: 700 }}>{loc.crowd_score}</span>
-                            <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 9, color: m.color }}>/ 100 · {m.label}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </AdvancedMarker>
-                  );
-                })}
-              </Map>
-            </APIProvider>
-          ) : (
-            <div style={{ inset: 0, position: "absolute", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12 }}>
-              <span style={{ fontSize: 32 }}>🗺️</span>
-              <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: 14, color: "#F97316", letterSpacing: "0.06em" }}>GOOGLE MAPS API KEY REQUIRED</div>
-              <div style={{ fontSize: 12, color: "#4B5472" }}>Set NEXT_PUBLIC_GOOGLE_MAPS_API_KEY in frontend/.env.local</div>
-            </div>
-          )}
+          <CrowdMap pins={pins} selectedName={selected?.name ?? null} onSelect={toggleSelected} />
 
           {/* Selected pin info card */}
           {selected && (
