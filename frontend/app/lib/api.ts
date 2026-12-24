@@ -1,5 +1,9 @@
 // API Client for ForeVia AI
 
+// Whether text was written by the LLM or by built-in templates
+export type TextSource = "llm" | "fallback";
+export const FALLBACK_LABEL = "Auto-generated (AI unavailable)";
+
 export interface QueryResponse {
   query: string;
   location?: string;
@@ -18,6 +22,8 @@ export interface QueryResponse {
   confidence?: number;
   reasons: string[];
   suggestions: string[];
+  reasons_source: TextSource;
+  suggestions_source: TextSource;
   reasoning_trace: string[];
 }
 
@@ -86,6 +92,7 @@ export interface SafetyScoreResponse {
 
 export interface ReportAIResponse {
   status: "success" | "fallback" | string;
+  source: TextSource;
   data: {
     location: string;
     mode: string;
@@ -336,6 +343,8 @@ export const api = {
         day_type: new Date().getDay() === 0 || new Date().getDay() === 6 ? 1 : 0,
         prediction,
         confidence,
+        reasons_source: "fallback",
+        suggestions_source: "fallback",
         reasons: [
           `Historical transit telemetry shows peak flow around ${detectedLocation} during active hours.`,
           "Weather condition is clear with standard ambient visibility across the Mumbai urban corridor.",
@@ -391,6 +400,7 @@ export const api = {
 
       return {
         status: "fallback",
+        source: "fallback",
         data: {
           location: loc,
           mode: loc.includes("Metro") ? "Metro" : loc.includes("Bus") ? "Bus" : "Railway",
