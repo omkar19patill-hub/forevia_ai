@@ -8,31 +8,13 @@ load_dotenv()
 
 PREDICT_HQ_API_KEY = os.getenv("PREDICT_HQ_API_KEY")
 
-FALLBACK_EVENTS = [
-    {"name": "Regular Mumbai Commute", "category": "transit", "impact": "baseline"}
-]
-
-import time
-
-def _get_dynamic_events():
-    h = int(time.time() // 3600)
-    base = abs(hash(f"events_{h}")) % 100
-    if base < 30:
-        return [{"name": "Mumbai Local Megablock", "category": "transit", "impact": "high"}]
-    elif base < 60:
-        return [{"name": "Street Market Festival", "category": "community", "impact": "moderate"}]
-    elif base < 80:
-        return [{"name": "Cricket Match (Wankhede)", "category": "sports", "impact": "high"},
-                {"name": "Regular Mumbai Commute", "category": "transit", "impact": "baseline"}]
-    else:
-        return [{"name": "Regular Mumbai Commute", "category": "transit", "impact": "baseline"}]
-
 def get_events(lat: float = 19.0760, lon: float = 72.8777, radius_km: float = 10.0):
     """
     Fetches public events and festivals in Mumbai using PredictHQ API.
+    Returns [] when there is no key, no event or an error: never made-up events.
     """
     if not PREDICT_HQ_API_KEY or PREDICT_HQ_API_KEY == "your_predicthq_key_here":
-        return _get_dynamic_events()
+        return []
 
     # Define Mumbai bounding box or lat/lon
     url = "https://api.predicthq.com/v1/events/"
@@ -61,10 +43,10 @@ def get_events(lat: float = 19.0760, lon: float = 72.8777, radius_km: float = 10
                 "impact": e.get("phq_attendance", "unknown")
             })
         
-        return events if events else _get_dynamic_events()
+        return events
     except Exception as e:
         print(f"Event API Error: {type(e).__name__}")
-        return _get_dynamic_events()
+        return []
 
 if __name__ == "__main__":
     print(get_events())

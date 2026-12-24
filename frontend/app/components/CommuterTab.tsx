@@ -1078,38 +1078,39 @@ export default function CommuterTab() {
                 )}
               </div>
 
-              {/* ── Live Signal Intelligence ── */}
+              {/* ── Signals ── */}
               <div className="ct-panel slide-up" style={{ padding: "24px 28px", animationDelay: "0.12s", marginTop: 2 }}>
-                <div className="ct-overline" style={{ marginBottom: 20 }}>Live Signal Intelligence</div>
+                <div className="ct-overline" style={{ marginBottom: 20 }}>Signals</div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
                   {result.weather && typeof result.weather === "object" && (
-                    <SignalCard label="Weather" value={`${(result.weather as any).temp ?? "28"}°C`}
+                    <SignalCard label="Weather" live={result.weather.source === "live"} value={`${(result.weather as any).temp ?? "28"}°C`}
                       detail={`${(result.weather as any).condition ?? "Clear"} · 💧${(result.weather as any).humidity ?? 60}%`}
                       pct={Math.min(100, (result.weather as any).humidity ?? 60)} color="#60A5FA" icon="🌤" />
                   )}
                   {result.traffic && typeof result.traffic === "object" && (
-                    <SignalCard label="Traffic" value={`${(result.traffic as any).congestion_ratio ?? "1.2"}×`}
+                    <SignalCard label="Traffic" live={Boolean(result.traffic.sources?.includes("TomTom Live"))} value={`${(result.traffic as any).congestion_ratio ?? "1.2"}×`}
                       detail={`Congestion Level ${(result.traffic as any).traffic_level ?? 1}`}
                       pct={Math.min(100, ((result.traffic as any).congestion_ratio ?? 1.2) * 50)}
                       color={(result.traffic as any).congestion_ratio > 1.5 ? "#FF2D55" : "#FFD166"} icon="🚗" />
                   )}
                   {result.aqi && typeof result.aqi === "object" && (
-                    <SignalCard label="Air Quality" value={`${(result.aqi as any).aqi ?? 85}`}
+                    <SignalCard label="Air Quality" live={result.aqi.source === "live"} value={`${(result.aqi as any).aqi ?? 85}`}
                       detail={`${(result.aqi as any).label ?? "Moderate"} · AQI`}
                       pct={Math.min(100, (result.aqi as any).aqi ?? 85)}
                       color={(result.aqi as any).aqi > 100 ? "#FF2D55" : "#FFD166"} icon="🌿" />
                   )}
                   {result.tides && typeof result.tides === "object" && (result.tides as any).tide_level !== "N/A" && (
-                    <SignalCard label="Tides" value={`${(result.tides as any).height ?? 1.2}m`}
+                    <SignalCard label="Tides" live={result.tides.source === "live"} value={`${(result.tides as any).height ?? 1.2}m`}
                       detail={`${(result.tides as any).tide_level ?? "Low"} Tide`} pct={0} color="#00E5A0" icon="🌊" />
                   )}
+                  {/* The backend sends only real events, or none. */}
                   {result.events && Array.isArray(result.events) && result.events.length > 0 && (
-                    <SignalCard label="Events" value={(result.events[0] as any)?.name ?? "No Events"}
+                    <SignalCard label="Events" live value={(result.events[0] as any)?.name ?? "No Events"}
                       detail={`${(result.events[0] as any)?.category ?? "transit"} · ${result.events.length} active`}
                       pct={0} color="#818CF8" icon="📍" />
                   )}
                   {result.social_signals && typeof result.social_signals === "object" && (
-                    <SignalCard label="Social Pulse" value={(result.social_signals as any).sentiment ?? "Neutral"}
+                    <SignalCard label="Social Pulse" live={result.social_signals.source === "live"} value={(result.social_signals as any).sentiment ?? "Neutral"}
                       detail={`${(result.social_signals as any).recent_reports ?? 0} recent reports`}
                       pct={0} color="#FF6B35" icon="📱" />
                   )}
@@ -1245,13 +1246,14 @@ export default function CommuterTab() {
 }
 
 /* ── Signal Card ─────────────────────────────────── */
-function SignalCard({ label, value, detail, pct, color, icon }: {
-  label: string; value: string; detail: string; pct: number; color: string; icon: string;
+function SignalCard({ label, live, value, detail, pct, color, icon }: {
+  label: string; live: boolean; value: string; detail: string; pct: number; color: string; icon: string;
 }) {
   return (
     <div className="ct-signal">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
         <span style={{ fontFamily: "var(--font-mono)", fontSize: 8, color: "var(--muted)", letterSpacing: "0.15em", textTransform: "uppercase" }}>{label}</span>
+        {!live && <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--accent)", marginLeft: "auto", marginRight: 8 }}>Sample data</span>}
         <span style={{ fontSize: 16 }}>{icon}</span>
       </div>
       <div style={{ fontFamily: "'Syne', sans-serif", fontSize: 28, fontWeight: 800, color: "var(--text)", lineHeight: 1, marginBottom: 6 }}>{value}</div>

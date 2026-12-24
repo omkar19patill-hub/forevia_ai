@@ -44,6 +44,13 @@ class AgentState(TypedDict):
     crowd_pattern: Optional[dict]
     pattern_based_score: Optional[float]
 
+def live_only(signal: Optional[dict]) -> dict:
+    """The signal if a real API returned it, else {}. Keeps simulated values out of the AI prompts."""
+    signal = signal or {}
+    # Traffic lists its sources; its congestion ratio comes from TomTom
+    is_live = signal.get("source") == "live" or "TomTom Live" in signal.get("sources", [])
+    return signal if is_live else {}
+
 # --- 3. Node Functions ---
 
 def parse_query_node(state: AgentState):
@@ -149,7 +156,7 @@ def fetch_signals_node(state: AgentState):
     # Add traffic details to reasoning
     traffic_data = state["traffic"]
     state["reasoning_trace"].append(
-        f"📊 Traffic: {traffic_data.get('congestion_ratio', 1.2)}x congestion, "
+        f"📊 Traffic{'' if live_only(traffic_data) else ' (sample)'}: {traffic_data.get('congestion_ratio', 1.2)}x congestion, "
         f"{traffic_data.get('incidents_nearby', 0)} incidents, "
         f"speed {traffic_data.get('current_speed_kmph', 30)} km/h"
     )
@@ -160,7 +167,7 @@ def fetch_signals_node(state: AgentState):
     state["reasoning_trace"].append(f"📅 Scanning PredictHQ for local festivals & events...")
     state["events"] = get_events()
     
-    state["reasoning_trace"].append(f"🐦 Scraping social sentiment from X (Twitter)...")
+    state["reasoning_trace"].append("🐦 Adding simulated social signals (no X data)...")
     state["social_signals"] = get_x_signals(loc)
     
     # CROWD PATTERNS: Fetch from knowledge base
@@ -176,8 +183,8 @@ def fetch_signals_node(state: AgentState):
     day_type = "weekend" if state.get("day_type") == 1 else "weekday"
     pattern_score = calculate_crowd_score_with_patterns(
         loc, hour, day_type, 
-        weather_data=state["weather"],
-        traffic_data=traffic_data
+        weather_data=live_only(state["weather"]),  # this score goes into the AI prompt
+        traffic_data=live_only(traffic_data)
     )
     state["pattern_based_score"] = pattern_score
     state["reasoning_trace"].append(
@@ -234,7 +241,7 @@ def run_prediction_node(state: AgentState):
     loc_type = location_metadata.get("type", "railway") if location_metadata else "railway"
     
     # 1. Attempt ML Model Inference with location metadata
-    ml_label, ml_score, ml_features, ml_confidence = predict_crowd(state, location_metadata)
+    ml_label, ml_score, ml_features, ml_confidence = predict_crowd({**state, "traffic": live_only(state.get("traffic"))}, location_metadata)
     if ml_label and ml_features:
         state["prediction"] = ml_label
         state["confidence"] = ml_confidence if ml_confidence is not None else 0.75
@@ -321,8 +328,8 @@ def run_prediction_node(state: AgentState):
                 score -= 10
     
     # Traffic impact
-    traffic = state.get("traffic")
-    if isinstance(traffic, dict):
+    traffic = live_only(state.get("traffic"))
+    if traffic:
         ratio = float(traffic.get("congestion_ratio", 1.0))
         if ratio > 1.5: score += 15
         elif ratio > 1.2: score += 8
@@ -427,12 +434,12 @@ def build_explanation_node(state: AgentState):
     is_coastal = meta.get("tide_sensitive", False) if meta else False
     
     # Build comprehensive signal context with ALL 10 ML parameters
-    weather = state.get("weather") or {}
-    traffic = state.get("traffic") or {}
-    aqi = state.get("aqi") or {}
-    social = state.get("social_signals") or {}
+    weather = live_only(state.get("weather"))
+    traffic = live_only(state.get("traffic"))
+    aqi = live_only(state.get("aqi"))
+    social = live_only(state.get("social_signals"))
     events = state.get("events") or []
-    tides = state.get("tides") or {}
+    tides = live_only(state.get("tides"))
     
     # Determine which signals are actually relevant based on season and location
     relevant_signals = []
@@ -441,7 +448,7 @@ def build_explanation_node(state: AgentState):
     temp = weather.get("temp", 28)
     humidity = weather.get("humidity", 60)
     rain = weather.get("rain", 0)
-    condition = weather.get("condition", "Clear")
+    condition = weather.get("condition", "seasonal")
     
     if rain > 0:
         relevant_signals.append(f"Rain detected ({rain}mm) - affects crowd distribution")
@@ -519,7 +526,7 @@ def build_explanation_node(state: AgentState):
     if nearby_events:
         event_names = [e.get("name", "Unknown") for e in nearby_events[:2]]
         relevant_signals.append(f"Nearby events ({len(nearby_events)}): {', '.join(event_names)}")
-    else:
+    elif events:
         relevant_signals.append("No major events within 5km of this location")
     
     
@@ -623,7 +630,9 @@ def build_explanation_node(state: AgentState):
     tide_context = "N/A (Not coastal)"
     
     if is_coastal:
-        if is_monsoon_season:
+        if not tides:
+            tide_context = "No live tide data"
+        elif is_monsoon_season:
             tide_level = tides.get("tide_level", "Normal")
             tide_height = tides.get("height", 2.0)
             if tide_level == "High":
@@ -686,10 +695,12 @@ def build_explanation_node(state: AgentState):
         is_holiday_val = 0  # no holiday calendar yet; a weekend is not a public holiday
 
     # Live context for the LLM prompt (not model inputs any more)
-    temp_val = temp
-    humidity_val = humidity
-    windspeed_val = 10
-    precip_val = rain
+    live_weather = (
+        f"- Temperature: {temp}°C (minor factor)\n"
+        f"- Humidity: {humidity}% (minor factor)\n"
+        f"- Wind speed: {weather.get('windspeed')} km/h (minimal impact)\n"
+        f"- Rain: {rain}mm (only if heavy rain)"
+    ) if weather else "- Not available"
 
     
     # Enhanced AI prompt with ACTUAL ML feature values from model input - FOCUS ON PRACTICAL CROWD FACTORS
@@ -715,11 +726,8 @@ def build_explanation_node(state: AgentState):
         "9. Is monsoon season: {is_monsoon_val} - {monsoon_impact}\n"
         "10. Is public holiday: {is_holiday_val}\n\n"
         "LIVE WEATHER (context only, not model inputs):\n"
-        "- Temperature: {temp_val}°C (minor factor)\n"
-        "- Humidity: {humidity_val}% (minor factor)\n"
-        "- Wind speed: {windspeed_val} km/h (minimal impact)\n"
-        "- Rain: {precip_val}mm (only if heavy rain)\n\n"
-        "LIVE SIGNALS FROM APIs:\n{signals}\n\n"
+        "{live_weather}\n\n"
+        "SIGNALS:\n{signals}\n\n"
         "MUMBAI CROWD PATTERN KNOWLEDGE BASE:\n"
         "- Location Type: {crowd_pattern_type}\n"
         "- Baseline Crowd Score: {crowd_baseline}/100\n"
@@ -739,7 +747,7 @@ def build_explanation_node(state: AgentState):
         "- ONLY cite events that are within 5km of {loc}\n"
         "- Wankhede Stadium events should ONLY affect South Mumbai locations (CST, Dadar, Marine Drive)\n"
         "- Do NOT cite stadium events for distant suburbs like Kalyan, Thane, Borivali\n"
-        "- If no events within 5km, state 'No nearby events affecting this location'\n\n"
+        "- Do not mention current weather, traffic, air quality, tides, social activity or events unless given above\n\n"
         "SEASONAL CONTEXT:\n"
         "- {season_note}\n"
         "- {tide_context}\n\n"
@@ -783,7 +791,7 @@ def build_explanation_node(state: AgentState):
     # Determine impact descriptions
     weekend_impact = "Leisure patterns apply" if is_weekend else "Commuter patterns apply"
     workday_impact = "Office/transit rush expected" if not is_weekend else "Reduced office activity"
-    weather_impact = "Outdoor crowds may shift" if rain > 0 else "Normal outdoor activity"
+    weather_impact = "Outdoor crowds may shift" if rain > 0 else "Normal outdoor activity" if weather else "No live weather data"
     monsoon_impact = "Covered areas preferred" if is_monsoon_season else "Standard preferences"
     area_type = "Transit" if loc_type in ("railway", "metro", "bus_stop") else "Commercial" if loc_type in ("mall", "office_zone") else "Recreational" if loc_type in ("beach", "tourism") else "Mixed"
 
@@ -809,10 +817,7 @@ def build_explanation_node(state: AgentState):
             "weather_cond_val": weather_cond_val,
             "is_monsoon_val": is_monsoon_val,
             "is_holiday_val": is_holiday_val,
-            "temp_val": temp_val,
-            "humidity_val": humidity_val,
-            "windspeed_val": windspeed_val,
-            "precip_val": precip_val,
+            "live_weather": live_weather,
             "weekend_impact": weekend_impact,
             "workday_impact": workday_impact,
             "area_type": area_type,
@@ -876,16 +881,16 @@ def generate_suggestions_node(state: AgentState):
     day_name = now_ist().strftime("%A")
     
     # Get weather context
-    weather = state.get("weather") or {}
+    weather = live_only(state.get("weather"))
     rain = weather.get("rain", 0)
     temp = weather.get("temp", 28)
     
     # Get traffic context
-    traffic = state.get("traffic") or {}
+    traffic = live_only(state.get("traffic"))
     congestion = traffic.get("congestion_ratio", 1.0)
     
     # Get social context
-    social = state.get("social_signals") or {}
+    social = live_only(state.get("social_signals"))
     sentiment = social.get("sentiment", "Neutral")
     
     # Get events context
@@ -965,10 +970,7 @@ def generate_suggestions_node(state: AgentState):
         "ML MODEL CONTEXT:\n"
         "- Location category: {loc_type} → {category_desc}\n"
         "- Rush hour patterns: {rush_pattern}\n"
-        "- Weather: {temp}°C, {rain}mm rain → {weather_suggestion}\n"
-        "- Traffic congestion: {congestion}x → {traffic_suggestion}\n"
-        "- Social sentiment: {sentiment} → {social_suggestion}\n"
-        "- Events nearby: {events_summary}\n\n"
+        "{live_signals}\n\n"
         "SUGGESTION TYPES TO INCLUDE:\n"
         "1. {alt1}\n"
         "2. {alt2}\n"
@@ -978,7 +980,8 @@ def generate_suggestions_node(state: AgentState):
         "2. FORBIDDEN: invented kilometers, travel minutes, or percentages (e.g. '40% less crowd', '3.2 km').\n"
         "3. You MAY say 'off-peak hours', 'weekday vs weekend', 'slow train vs fast', without fake numbers.\n"
         "4. For transit: cite line/interchange behaviour for THIS station type.\n"
-        "5. Reference hour={h}, weekend={is_weekend}, temp={temp}°C where relevant.\n\n"
+        "5. Reference hour={h}, weekend={is_weekend} where relevant.\n"
+        "6. Do not mention current weather, traffic, social activity or events unless given above.\n\n"
         "Output 2-3 numbered suggestions (1️⃣ 2️⃣ 3️⃣) only."
     )
     
@@ -1024,6 +1027,12 @@ def generate_suggestions_node(state: AgentState):
     social_suggestion = "Trending location - may get busier" if "High" in str(sentiment) else "Normal social activity"
     # Use filtered nearby_events for suggestions (5km radius)
     events_summary = f"{len(nearby_events)} events within 5km" if nearby_events else "No events within 5km"
+    live_signals = "\n".join(line for signal, line in (
+        (weather, f"- Weather: {temp}°C, {rain}mm rain → {weather_suggestion}"),
+        (traffic, f"- Traffic congestion: {congestion}x → {traffic_suggestion}"),
+        (social, f"- Social sentiment: {sentiment} → {social_suggestion}"),
+        (events, f"- Events nearby: {events_summary}"),
+    ) if signal) or "- No live signals available"
     
     suggestions = []
     state["suggestions_source"] = "fallback"
@@ -1040,14 +1049,7 @@ def generate_suggestions_node(state: AgentState):
             "ml_context": ml_context,
             "category_desc": category_desc,
             "rush_pattern": rush_pattern,
-            "temp": temp,
-            "rain": rain,
-            "weather_suggestion": weather_suggestion,
-            "congestion": congestion,
-            "traffic_suggestion": traffic_suggestion,
-            "sentiment": sentiment,
-            "social_suggestion": social_suggestion,
-            "events_summary": events_summary,
+            "live_signals": live_signals,
             "alt1": alternative_types[0],
             "alt2": alternative_types[1],
             "alt3": alternative_types[2]
