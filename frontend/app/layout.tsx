@@ -1,7 +1,6 @@
 ﻿import type { Metadata } from "next";
 import { Bebas_Neue, Barlow, Barlow_Condensed, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import GoogleTranslate from "./components/GoogleTranslate";
 
 const bebasNeue = Bebas_Neue({
   variable: "--font-display",
@@ -46,7 +45,6 @@ export default function RootLayout({
     >
       <body suppressHydrationWarning>
         {children}
-        <GoogleTranslate />
       </body>
     </html>
   );

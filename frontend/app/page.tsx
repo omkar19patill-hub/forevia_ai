@@ -256,7 +256,7 @@ export default function Home() {
         </div>
 
         {/* CTA */}
-        <div className="hide-mobile">
+        <div className="hide-mobile" style={{ whiteSpace: "nowrap" }}>
           {!authLoading && isLogged ? (
             <Link href="/dashboard" className="btn-accent" style={{ padding: "10px 20px" }}>
               Dashboard →
