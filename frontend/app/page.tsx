@@ -11,7 +11,7 @@ const TICKER_ALERTS_FALLBACK = [
   "VERY HIGH — Dadar Station · 847 pax on platform 3",
   "MEDIUM — Andheri Metro · 320 pax · Wait 4 min",
   "LOW — CST Terminus · 112 pax · All clear",
-  "AI ALERT — Agent predicts WEH congestion by 18:30",
+  "TRAFFIC — WEH congestion around 18:30",
   "MONSOON — Scattered showers Andheri / Borivali",
 ];
 
@@ -771,12 +771,14 @@ export default function Home() {
               ))}
             </div>
 
-            {/* Signal cards 2×2 */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--card-gap)" }}>
+            {/* Signal cards: hardcoded examples; Tide spans the full second row */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "auto 1fr 1fr", gap: "var(--card-gap)" }}>
+              <div className="label-caps" style={{ gridColumn: "1 / -1", color: "var(--neutral-400)", marginBottom: 8 }}>Sample data</div>
               <SignalCard label="Weather" value="32°C" sub="Humidity 80% · Showers likely" color="#60A5FA" icon={<WeatherIcon size={20} />} />
               <SignalCard label="Traffic" value="HIGH" sub="WEH: +15 min delay near JVLR" color="#EF4444" icon={<TrafficIcon size={20} />} />
-              <SignalCard label="Tide" value="4.5 m" sub="High tide 16:20 · Juhu / Marine Dr." color="#FDE047" icon={<TideIcon size={20} />} />
-              <SignalCard label="AI Agent" value="Active" sub="LangGraph processing 1.2k signals/sec" color="#818CF8" icon={<AgentIcon size={20} />} />
+              <div style={{ display: "grid", gridColumn: "1 / -1" }}>
+                <SignalCard label="Tide" value="4.5 m" sub="High tide 16:20 · Juhu / Marine Dr." color="#FDE047" icon={<TideIcon size={20} />} />
+              </div>
             </div>
           </div>
         </div>

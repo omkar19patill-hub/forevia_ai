@@ -512,12 +512,12 @@ export default function DashboardPage() {
       <div style={{ padding: "0 clamp(20px,5vw,64px) 32px" }}>
         {zonesLoaded && <CrowdDensityGraph
           title="Crowd Density by Location"
-          subtitle="AI-predicted crowd scores with location-specific values"
+          subtitle={compareStats?.offline ? "Sample data" : "AI-predicted crowd scores with location-specific values"}
           locations={zonesData.filter((z): z is typeof z & { avgCrowd: number } => z.avgCrowd !== null).map(z => ({
             name: z.zone,
             density: z.avgCrowd,
             type: z.mode,
-            predicted: true
+            predicted: !compareStats?.offline
           })).sort((a, b) => b.density - a.density)}
           maxBars={8}
         />}

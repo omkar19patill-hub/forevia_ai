@@ -292,7 +292,7 @@ export default function CrowdDensityGraph({
                       }}
                     >
                       {location.type}
-                      {location.predicted ? " · AI Predicted" : ""}
+                      {location.predicted ? " · AI Predicted" : " · Sample data"}
                     </div>
                   </div>
                 )}
@@ -402,8 +402,9 @@ export default function CrowdDensityGraph({
         }}
       >
         <span style={{ color: "#22C55E" }}>●</span>
-        Values are model-predicted crowd scores (0-100%) based on time, place and
-        context features; weather is a minor input.
+        {displayLocations.some((l) => l.predicted)
+          ? "Values are model-predicted crowd scores (0-100%) based on time, place and context features; weather is a minor input."
+          : "Values are sample data, not model predictions."}
       </div>
     </div>
   );

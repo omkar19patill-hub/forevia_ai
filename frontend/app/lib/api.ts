@@ -346,20 +346,17 @@ export const api = {
         reasons_source: "fallback",
         suggestions_source: "fallback",
         reasons: [
-          `Historical transit telemetry shows peak flow around ${detectedLocation} during active hours.`,
-          "Weather condition is clear with standard ambient visibility across the Mumbai urban corridor.",
-          "Live road traffic integration indicates normal vehicular throughput approaching junction points.",
+          `Offline estimate for ${detectedLocation}, based only on the time of day.`,
+          "Weather, traffic and event data were not checked because the server could not be reached.",
         ],
         suggestions: [
           `Consider taking Metro or alternate parallel lines to bypass platform queues at ${detectedLocation}.`,
           "Shift commute window by 30-45 minutes to access off-peak frequency with lower density.",
         ],
         reasoning_trace: [
-          "🔍 Initializing agent: Parsing natural language query...",
-          `📍 Location detected: '${detectedLocation}' · Intent: 'predict'`,
-          "📡 API handshake: Syncing live data for Mumbai transit zones...",
-          "⚡ Running cascade graph evaluation on current weather, tide, and transit signals...",
-          `✅ Heuristic evaluation completed with confidence ${Math.round(confidence * 100)}%.`,
+          "⚠️ Server could not be reached. Showing an offline estimate.",
+          `📍 Location used: '${detectedLocation}'`,
+          "Estimated from the time of day only. The model did not run and no signals were checked.",
         ],
       };
     }
