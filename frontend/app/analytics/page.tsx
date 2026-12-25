@@ -67,10 +67,13 @@ const INSIGHTS = [
 
 const LOCS = ["Dadar", "Andheri", "CSMT", "Borivali", "Thane"];
 
+const SAMPLE_LABEL = <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, fontWeight: 400, letterSpacing: "normal", textTransform: "none", color: "var(--color-accent)", marginLeft: 8 }}>Sample data</span>;
+
 export default function AnalyticsPage() {
   const { userName, isLoading: authLoading, logout } = useAuthGuard();
   const [loc, setLoc] = useState("Dadar");
   const [hm, setHm] = useState<number[][]>(generateHeatmap());
+  const [hmSample, setHmSample] = useState(true); // the first heatmap is generated here, not fetched
   const [loading, setLoading] = useState(false);
   const [visible, setVisible] = useState(false);
   const [time, setTime] = useState("");
@@ -99,8 +102,8 @@ export default function AnalyticsPage() {
     setLoc(l); setLoading(true);
     try {
       const j = await api.getHeatmap(l);
-      if (j && j.heatmap) setHm(j.heatmap);
-    } catch { setHm(generateHeatmap()); }
+      if (j && j.heatmap) { setHm(j.heatmap); setHmSample(Boolean(j.offline)); }
+    } catch { setHm(generateHeatmap()); setHmSample(true); }
     finally { setLoading(false); }
   };
 
@@ -141,7 +144,7 @@ export default function AnalyticsPage() {
         <div style={{ maxWidth: 1400, margin: "0 auto" }}>
           <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 8 }}>Analytics &amp; Distribution · {time} IST</div>
           <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(36px,5vw,72px)", lineHeight: 0.93, color: "#fff", margin: "0 0 8px" }}>CROWD <span style={{ color: "var(--color-accent)" }}>ANALYTICS</span></h1>
-          <p style={{ fontFamily: "var(--font-body)", fontSize: 14, color: "#666", maxWidth: 600 }}>Temporal distributions, weekly heatmaps, modal split analysis, and predictive insight across all monitored zones.</p>
+          <p style={{ fontFamily: "var(--font-body)", fontSize: 14, color: "#666", maxWidth: 600 }}>Temporal distributions, weekly heatmaps, modal split analysis, and insights across all monitored zones.</p>
         </div>
       </div>
 
@@ -151,7 +154,7 @@ export default function AnalyticsPage() {
         <div style={{ marginBottom: 40 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 16 }}>
             <div>
-              <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 4 }}>— Weekly Crowd Heatmap</div>
+              <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 4 }}>— Weekly Crowd Heatmap{hmSample && SAMPLE_LABEL}</div>
               <div style={{ fontFamily: "var(--font-heading)", fontSize: 20, fontWeight: 700, color: "#fff" }}>7-Day × 18-Hour Distribution</div>
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -194,7 +197,7 @@ export default function AnalyticsPage() {
         {/* WEEKLY + MODAL SPLIT */}
         <div ref={ref} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 24, marginBottom: 40 }}>
           <div style={{ background: "#111", border: "1px solid #1e1e1e", padding: "24px" }}>
-            <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 4 }}>— Weekly Peak vs Avg</div>
+            <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 4 }}>— Weekly Peak vs Avg{SAMPLE_LABEL}</div>
             <div style={{ fontFamily: "var(--font-heading)", fontSize: 18, fontWeight: 700, color: "#fff", marginBottom: 20 }}>Day-of-Week Pattern</div>
             {WEEKLY.map((d, i) => (
               <div key={d.day} style={{ marginBottom: 14 }}>
@@ -217,7 +220,7 @@ export default function AnalyticsPage() {
           </div>
 
           <div style={{ background: "#111", border: "1px solid #1e1e1e", padding: "24px" }}>
-            <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 4 }}>— Modal Split</div>
+            <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 4 }}>— Modal Split{SAMPLE_LABEL}</div>
             <div style={{ fontFamily: "var(--font-heading)", fontSize: 18, fontWeight: 700, color: "#fff", marginBottom: 20 }}>Commuter Mode Distribution</div>
             <div style={{ display: "flex", height: 24, overflow: "hidden", marginBottom: 20 }}>
               {MODES.map(m => <div key={m.mode} title={`${m.mode}: ${m.share}%`} style={{ width: `${m.share}%`, background: m.color }} />)}
@@ -241,7 +244,7 @@ export default function AnalyticsPage() {
 
         {/* INSIGHTS */}
         <div style={{ background: "#111", border: "1px solid #1e1e1e", padding: "28px", marginBottom: 24 }}>
-          <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 4 }}>— AI-Generated Insights</div>
+          <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 4 }}>— Insights{SAMPLE_LABEL}</div>
           <div style={{ fontFamily: "var(--font-heading)", fontSize: 20, fontWeight: 700, color: "#fff", marginBottom: 20 }}>Key Analytical Findings</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px,1fr))", gap: 2 }}>
             {INSIGHTS.map(ins => (

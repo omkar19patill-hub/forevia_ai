@@ -100,7 +100,7 @@ export default function DashboardPage() {
 
           if (d.top_crowded) {
             setTopCrowded(d.top_crowded.map((z: any) => ({
-              name: z.location.split(" ")[0] || "Unknown",
+              name: z.location || "Unknown",
               line: z.type.toUpperCase(),
               score: z.score,
             })));
@@ -256,7 +256,7 @@ export default function DashboardPage() {
           {[
             { label: "Locations Scored", value: compareStats ? String(compareStats.scored) : "--", sub: compareStats?.offline ? "Sample data" : "This hour" },
             { label: "Avg Crowd", value: pulse !== null ? `${pulse}%` : "--", sub: pulseOffline ? "City-wide pulse · sample" : "City-wide pulse" },
-            { label: "Peak Right Now", value: compareStats?.top?.location.split(" ")[0] ?? "--", sub: compareStats?.top ? `${compareStats.top.crowd_score}% predicted${compareStats.offline ? " · sample" : ""}` : "" },
+            { label: "Peak Right Now", value: compareStats?.top?.location ?? "--", sub: compareStats?.top ? `${compareStats.top.crowd_score}% predicted${compareStats.offline ? " · sample" : ""}` : "" },
             { label: "Very High Now", value: compareStats ? String(compareStats.veryHigh) : "--", sub: compareStats?.offline ? "Score 80+ · sample" : "Locations scoring 80+" },
           ].map((s, i) => (
             <div key={s.label} style={{ padding: "20px 24px", borderRight: i < 3 ? "1px solid #222" : "none" }}>
@@ -297,7 +297,7 @@ export default function DashboardPage() {
                 <span style={{ marginLeft: "auto", fontFamily: "var(--font-condensed)", fontSize: 9, color: pulseLoading ? "#666" : "#22C55E", letterSpacing: "0.1em" }}>{pulseLoading ? "LOADING..." : pulseOffline ? "● SAMPLE" : "● PREDICTED"}</span>
               </div>
               <div style={{ fontFamily: "var(--font-heading)", fontSize: "clamp(18px,3vw,32px)", fontWeight: 700, color: "#fff", lineHeight: 1.1, marginBottom: 8 }}>
-                TRANSIT NETWORK <span style={{ color: pulseColor }}>HEALTH SCORE</span>
+                CITY <span style={{ color: pulseColor }}>CROWD LEVEL</span>
               </div>
               <div style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "#666", lineHeight: 1.5, maxWidth: 500 }}>{pulseAdvice}</div>
             </div>
@@ -411,7 +411,7 @@ export default function DashboardPage() {
                 <div key={s.name} style={{ padding: "14px 20px", borderBottom: i < topCrowded.length - 1 ? "1px solid #1a1a1a" : "none", display: "flex", alignItems: "center", gap: 12 }}>
                   <div style={{ fontFamily: "var(--font-heading)", fontSize: 13, fontWeight: 800, color: "#444", width: 20 }}>#{i + 1}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontFamily: "var(--font-heading)", fontSize: 14, fontWeight: 700, color: "#fff" }}>{s.name}</div>
+                    <div title={s.name} style={{ fontFamily: "var(--font-heading)", fontSize: 14, fontWeight: 700, color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.name}</div>
                     <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, color: "#444", letterSpacing: "0.08em" }}>{s.line}</div>
                   </div>
                   <div style={{ textAlign: "right" }}>
