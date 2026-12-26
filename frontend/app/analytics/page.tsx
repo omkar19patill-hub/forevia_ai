@@ -17,20 +17,6 @@ const NAV_LINKS = [
 const HOURS_AXIS = ["5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22"];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-function generateHeatmap(): number[][] {
-  return DAYS.map((_, d) =>
-    HOURS_AXIS.map((_, i) => {
-      const hr = 5 + i;
-      const isWeekday = d < 5;
-      const base = isWeekday ? 35 : 28;
-      const amPeak = isWeekday ? 38 * Math.exp(-0.5 * ((hr - 8.5) / 1.2) ** 2) : 15 * Math.exp(-0.5 * ((hr - 11) / 2) ** 2);
-      const pmPeak = isWeekday ? 38 * Math.exp(-0.5 * ((hr - 18.5) / 1.5) ** 2) : 22 * Math.exp(-0.5 * ((hr - 17) / 2) ** 2);
-      const jitter = Math.round(Math.sin(d * 7 + hr * 3) * 6);
-      return Math.max(2, Math.min(100, Math.round(base + amPeak + pmPeak + jitter)));
-    })
-  );
-}
-
 function heatColor(s: number) {
   if (s >= 80) return "#7f1d1d";
   if (s >= 65) return "#991b1b";
@@ -72,9 +58,9 @@ const SAMPLE_LABEL = <span style={{ fontFamily: "var(--font-mono)", fontSize: 10
 export default function AnalyticsPage() {
   const { userName, isLoading: authLoading, logout } = useAuthGuard();
   const [loc, setLoc] = useState("Dadar");
-  const [hm, setHm] = useState<number[][]>(generateHeatmap());
-  const [hmSample, setHmSample] = useState(true); // the first heatmap is generated here, not fetched
-  const [loading, setLoading] = useState(false);
+  const [hm, setHm] = useState<number[][]>([]);
+  const [hmSample, setHmSample] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [visible, setVisible] = useState(false);
   const [time, setTime] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -98,14 +84,16 @@ export default function AnalyticsPage() {
     return () => obs.disconnect();
   }, []);
 
-  const changeLoc = async (l: string) => {
-    setLoc(l); setLoading(true);
-    try {
-      const j = await api.getHeatmap(l);
-      if (j && j.heatmap) { setHm(j.heatmap); setHmSample(Boolean(j.offline)); }
-    } catch { setHm(generateHeatmap()); setHmSample(true); }
-    finally { setLoading(false); }
-  };
+  useEffect(() => {
+    let stale = false; // a slow answer must not replace a location picked later
+    api.getHeatmap(loc).then(j => {
+      if (stale) return;
+      setHm(j.heatmap);
+      setHmSample(Boolean(j.offline));
+      setLoading(false);
+    });
+    return () => { stale = true; };
+  }, [loc]);
 
   if (authLoading) return (
     <div style={{ background: "#0A0A0A", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -154,12 +142,12 @@ export default function AnalyticsPage() {
         <div style={{ marginBottom: 40 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 16 }}>
             <div>
-              <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 4 }}>— Weekly Crowd Heatmap{hmSample && SAMPLE_LABEL}</div>
+              <div style={{ fontFamily: "var(--font-condensed)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#555", marginBottom: 4 }}>— Weekly Crowd Heatmap{!loading && hmSample && SAMPLE_LABEL}</div>
               <div style={{ fontFamily: "var(--font-heading)", fontSize: 20, fontWeight: 700, color: "#fff" }}>7-Day × 18-Hour Distribution</div>
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {LOCS.map(l => (
-                <button key={l} onClick={() => changeLoc(l)} style={{ padding: "8px 16px", background: loc === l ? "var(--color-accent)" : "transparent", border: `1px solid ${loc === l ? "var(--color-accent)" : "#333"}`, color: loc === l ? "#000" : "#666", fontFamily: "var(--font-condensed)", fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer" }}>{l}</button>
+                <button key={l} onClick={() => { if (l !== loc) { setLoc(l); setLoading(true); } }} style={{ padding: "8px 16px", background: loc === l ? "var(--color-accent)" : "transparent", border: `1px solid ${loc === l ? "var(--color-accent)" : "#333"}`, color: loc === l ? "#000" : "#666", fontFamily: "var(--font-condensed)", fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer" }}>{l}</button>
               ))}
             </div>
           </div>

@@ -96,8 +96,10 @@ export default function AlertsPage() {
           const veryHigh = level === "Very High";
           const severity: Severity = veryHigh ? "very_high" : "high";
           const active = true;
-          const title = veryHigh ? `Very high crowd predicted — ${loc.location}` : `High crowd predicted — ${loc.location}`;
-          const desc = veryHigh
+          const title = `${veryHigh ? "Very high" : "High"} crowd${data.offline ? "" : " predicted"} — ${loc.location}`;
+          const desc = data.offline
+            ? "Sample alert shown because the backend is offline. This is not a prediction."
+            : veryHigh
             ? `The model predicts ${loc.location} to be near or above capacity this hour. Avoid if you can.`
             : `The model predicts a high crowd at ${loc.location} this hour. Expect it to be crowded.`;
 
@@ -391,7 +393,7 @@ export default function AlertsPage() {
               {[
                 // From the last /compare result: real answer = Online, offline sample = Offline.
                 { label: "Backend", value: zoneCount === null ? "Checking…" : zonesSample ? "Offline (sample data)" : "Online", color: zoneCount === null ? "#888" : zonesSample ? "#FDE047" : "#22C55E" },
-                { label: "Data Feed", value: "Model predictions · polled every 10s", color: "#60A5FA" },
+                { label: "Data Feed", value: zonesSample ? "Sample data · retrying every 10s" : "Model predictions · polled every 10s", color: "#60A5FA" },
                 { label: "Zones Scored", value: zoneCount === null ? "—" : `${zoneCount}${zonesSample ? " (sample)" : ""}`, color: "#ccc" },
               ].map(s => (
                 <div key={s.label} style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>

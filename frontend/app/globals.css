@@ -588,4 +588,9 @@ body {
 }
 @media (min-width: 768px) {
   .hide-desktop { display: none !important; }
+  nav { white-space: nowrap; }
+}
+/* Tighter links so the one-line navbar still fits at 1024px (overrides inline padding). */
+@media (min-width: 768px) and (max-width: 1100px) {
+  nav .nav-link { padding-left: 8px !important; padding-right: 8px !important; }
 }

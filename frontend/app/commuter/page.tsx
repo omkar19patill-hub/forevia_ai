@@ -11,7 +11,7 @@ const TICKER_ALERTS_FALLBACK = [
   "VERY HIGH — Dadar Station · 847 pax on platform 3",
   "MEDIUM — Andheri Metro · 320 pax · Wait 4 min",
   "LOW — CST Terminus · 112 pax · All clear",
-  "AI ALERT — Agent predicts WEH congestion by 18:30",
+  "TRAFFIC — WEH congestion around 18:30",
   "MONSOON — Scattered showers Andheri / Borivali",
 ];
 
